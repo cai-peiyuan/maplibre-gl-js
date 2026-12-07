@@ -1,7 +1,10 @@
-import {config} from '../config';
-import {extend} from '../util';
-import {getJSON} from '../ajax';
-import {ErrorEvent} from '../evented';
+import {config} from '../config.ts';
+import {getJSON} from '../ajax.ts';
+import {ErrorEvent} from '../evented.ts';
+
+function extend(...sources: Array<object>): any {
+    return Object.assign({}, ...sources);
+}
 
 /**
  * Poi搜索（关键字、多边形、周边）.

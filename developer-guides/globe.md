@@ -8,10 +8,10 @@ The actual projection is done in three steps:
 
 - compute angular spherical coordinates from source web mercator tile data
 - convert spherical coordinates to a 3D vector - a point on the surface of a unit sphere
-- project the 3D vector using a common perspective projection matrix
+- project the 3D vector using a perspective projection matrix, moved to an origin in the drawn tile (see [Floating point precision](#floating-point-precision))
 
 So the globe is a unit sphere from the point of view of projection.
-This also simplifies a lot of math, and is used extensively in the globe transform class.
+This also simplifies a lot of math, and is used extensively in the vertical perspective camera math.
 
 Geometry is projected to the sphere in the vertex shader.
 
@@ -23,6 +23,12 @@ However, when panning the globe or performing camera animations,
 we do not want the planet to get larger or smaller when changing latitudes.
 Map movement thus compensates for the planet size change by also
 changing zoom level along with latitude changes.
+
+Web mercator ends at about 85.05 degrees of latitude, so between that edge and the pole
+the globe keeps the size it has at the edge.
+There is no data past that edge, so the map center can reach a pole only while the area past the edge fits in the viewport.
+As that area outgrows the viewport when zooming in, the center eases back to the edge,
+so it is back inside the mercator range long before the globe transitions to mercator.
 
 This behavior is completely automatic and transparent to the user.
 The only case when the user needs to be aware of this is when
@@ -84,25 +90,34 @@ while also not generating too much new geometry and not overflowing the 16 bit v
 Raster tiles in particular need a relative high base granularity, as otherwise they would exhibit
 visible warping and deformations when changing zoom levels.
 
-## Floating point precision & transitioning to mercator
+## Floating point precision
 
 Shaders work with 32 bit floating point numbers (64 bit are possible on some platforms, but very slow).
 The 23 bits of mantissa and 1 sign bit can represent at most around 16 million values,
 but the circumference of the earth is roughly 40 000 km, which works out to
-about one float32 value per 2.5 meters, which is insufficient for a map.
-Thus if we were to use globe projection at all zoom levels, we would unsurprisingly encounter precision issues.
+about one float32 value per 2.5 meters. A position on the whole planet is only that precise in a shader.
 
 ![](assets/floats.png)
 
-To combat this, globe projection automatically switches to mercator projection around zoom level 12.
+From zoom 10, `vertical-perspective` keeps such positions out of the shader, the same way mercator does with its tile matrices.
+Each drawn tile gets an origin, which is the tile's point nearest the camera, and a float64 matrix moved to that origin.
+The shader then only computes the small offset of each vertex from that origin (see `projectToSphereOffset`).
+
+Below zoom 10 float32 is precise enough, so positions stay relative to the planet center.
+The same goes for the default projection data of custom layers, whose own positions are relative to the planet center, and for the `globe` projection, which is mercator by the zoom where float32 runs out.
+Custom layers that ask for the projection data of a tile get the tile's origin like any other layer, and pass it to the shader.
+
+## Transition to mercator
+
+The `globe` projection switches to mercator projection around zoom level 12, while `vertical-perspective` stays a globe at every zoom.
 This transition is smooth, animated and can only be noticed if you look very closely,
 because globe and mercator projections converge at high zoom levels, and around level 12
 they are already very close.
 
 The transition animation is implemented in the shader's projection function,
-and is controlled by a "globeness" parameter passed from the transform.
+and is controlled by a "globeness" parameter that the globe's projected camera carries.
 
-## GPU "atan" error correction
+## GPU latitude precision
 
 When implementing globe, we noticed that globe projection did not match mercator projection
 after the automatic transition described in previous section.
@@ -110,17 +125,32 @@ This mismatch was very visible at certain latitudes, the globe map was shifted n
 but at other latitudes the shift was much smaller. This behavior was also inconsistent - one would
 expect the shift to gradually increase or decrease with distance from equator, but that was not the case.
 
-Eventually, we tracked this down to an issue in the projection shader, specifically the `atan` function.
-On some GPU vendors, the function is inaccurate in a way that matches the observed projection shifts.
+Eventually, we tracked this down to an issue in the projection shader, specifically the `atan` function
+used to convert mercator Y to a latitude angle (`2*atan(exp(...)) - PI/2`).
+On some GPU vendors, the function is inaccurate in a way that matches the observed
+projection shifts; subtracting `PI/2` from a value close to `PI/2` also destroys most of the float32
+mantissa near the equator regardless of GPU.
 
-To combat this, every second we draw a 1x1 pixel framebuffer and store the `atan` value
-for the current latitude, asynchronously download the pixel's value, compare it with `Math.atan`
-reference, and shift the globe projection matrix to compensate.
-This approach works, because the error is continuous and doesn't change too quickly with latitude.
+The original fix measured this `atan` error at runtime (rendering a 1x1 pixel framebuffer once a
+second, comparing it against a CPU-computed reference) and shifted the globe projection matrix to
+compensate. This worked, but only corrected for `atan` error specifically, and only as a single
+value assumed constant across the whole visible map area.
 
-This approach also has the advantage that it works regardless of the actual error of the `atan`,
-so MapLibre should work fine even if it runs on some new GPU in the future with different
-`atan` inaccuracies.
+Investigating a related report on Mali GPUs ([#7419](https://github.com/maplibre/maplibre-gl-js/issues/7419))
+showed that `sin`/`cos` could be similarly imprecise (and even non-monotonic) on some hardware,
+which the `atan`-only correction never accounted for. Since the underlying quantities the shader
+actually needs are `sin(spherical_y)` and `cos(spherical_y)`, not the angle itself, the tangent
+half-angle (Weierstrass) identities let the shader compute them directly from
+`t = exp(PI - mercator_y*2*PI)`:
+
+```glsl
+sin_sy = (t*t - 1.0) / (t*t + 1.0);
+cos_sy = (2.0 * t)    / (t*t + 1.0);
+```
+
+This uses only `exp()` and rational arithmetic - no `atan`, `sin` or `cos` call for latitude at all -
+which is both more accurate and removes the class of error the old runtime correction targeted, so
+that mechanism was removed rather than adapted.
 
 ## Clipping
 
@@ -133,6 +163,11 @@ we compute the distance from this plane and store it in `gl_Position.z`.
 This forces the GPU's clipping hardware to clip geometry beyond the planet's horizon.
 This does not affect MapLibre's custom Z values, since they are set later using
 `glDepthRange`.
+
+At high zoom the camera is only a few meters above the ground, and the distance from the plane becomes too small for float32.
+So for tiles drawn relative to their origin (see [Floating point precision](#floating-point-precision)), the plane is also relative to that origin, and scaled so that the distance is one right below the camera and zero on the horizon.
+The shader also caps the distance at one half.
+Without the cap, a large triangle with corners both in front of and behind the camera, such as the clipping mask of a low zoom tile under a pitched camera, would lose the ground right in front of the camera.
 
 However this approach does not work on some phones due to what is likely a driver bug,
 which applies `glDepthRange` and clipping in the wrong order.
@@ -158,6 +193,10 @@ that were drawn in the first pass.
 This ensures that no pixel is drawn twice, and that the stretched borders
 are only drawn in regions between tiles. 
 
+## Data near the poles
+
+Web mercator sources carry no data beyond about 85.05 degrees of latitude, so a globe has nothing to draw between that edge and the pole. MapLibre fills the gap by extending the edge of each pole-adjacent tile to the pole: subdivision adds a fan of pole triangles to every tile in the first or last mercator row, and whatever crosses the mercator edge in that tile, a fill polygon or the last row of a raster texture, is stretched all the way to the pole. Both vector and raster sources show this, most visibly around Antarctica, where an ocean polygon that crosses the edge becomes a spike reaching the pole. There is no source data to draw there, so this is the expected result rather than a rendering bug ([#5433](https://github.com/maplibre/maplibre-gl-js/issues/5433)).
+
 ## Symbols
 
 Symbol rendering also had to be adapted for globe, as well as collision detection and placement.
@@ -167,11 +206,11 @@ This is an approximation, but works well in practice.
 
 ## Transformations and unproject
 
-Most projection and unproject functions from the transform interface are adapted for globe,
+Most projection and unproject functions of `CameraMath` are adapted for globe,
 with some caveats.
 The `setLocationAtPoint`function may sometimes not find a valid solution
 for the given parameters.
-Globe transform currently does not support constraining the map's center.
+The globe projection currently does not support constraining the map's center.
 
 ## Controls
 

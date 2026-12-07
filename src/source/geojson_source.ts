@@ -1,24 +1,28 @@
-import {Event, ErrorEvent, Evented} from '../util/evented';
-import {extend, warnOnce, type ExactlyOne} from '../util/util';
-import {EXTENT} from '../data/extent';
-import {ResourceType} from '../util/request_manager';
-import {browser} from '../util/browser';
-import {applySourceDiff, mergeSourceDiffs, toUpdateable} from './geojson_source_diff';
-import {getGeoJSONBounds} from '../util/geojson_bounds';
-import {MessageType} from '../util/actor_messages';
-import {tileIdToLngLatBounds} from '../tile/tile_id_to_lng_lat_bounds';
+import {ErrorEvent, Evented} from '../util/evented.ts';
+import {MapSourceDataEvent, type SourceEventType} from '../ui/events.ts';
+import {clamp, ensureError, warnOnce, type ExactlyOne} from '../util/util.ts';
+import {EXTENT} from '../data/extent.ts';
+import {browser} from '../util/browser.ts';
+import {applySourceDiff, mergeSourceDiffs, toUpdateable} from './geojson_source_diff.ts';
+import {getGeoJSONBounds} from '../util/geojson_bounds.ts';
+import {isAbortError} from '../util/abort_error.ts';
+import {MessageType} from '../util/actor_messages.ts';
+import {tileIdToLngLatBounds} from '../tile/tile_id_to_lng_lat_bounds.ts';
+import {UpdateQueue} from '../util/update_queue.ts';
+import {LngLatBounds} from '../geo/lng_lat_bounds.ts';
+import {getRegisteredProjection} from '../geo/projection/projection_crud.ts';
+import {identityCrs} from '../geo/projection/crs.ts';
 
-import type {LngLatBounds} from '../geo/lng_lat_bounds';
-import type {Source} from './source';
-import type {Map} from '../ui/map';
-import type {Dispatcher} from '../util/dispatcher';
-import type {Tile} from '../tile/tile';
-import type {Actor} from '../util/actor';
-import type {GeoJSONWorkerSourceLoadDataResult} from '../util/actor_messages';
+import type {Source} from './source.ts';
+import type {Map} from '../ui/map.ts';
+import type {Dispatcher} from '../util/dispatcher.ts';
+import type {Tile} from '../tile/tile.ts';
+import type {Actor} from '../util/actor.ts';
+import type {GeoJSONWorkerSourceLoadDataResult} from '../util/actor_messages.ts';
 import type {GeoJSONSourceSpecification, PromoteIdSpecification} from '@maplibre/maplibre-gl-style-spec';
-import type {GeoJSONFeatureId, GeoJSONSourceDiff} from './geojson_source_diff';
-import type {GeoJSONWorkerOptions, LoadGeoJSONParameters} from './geojson_worker_source';
-import type {WorkerTileParameters} from './worker_source';
+import type {GeoJSONFeatureId, GeoJSONSourceDiff} from './geojson_source_diff.ts';
+import type {GeoJSONWorkerOptions, LoadGeoJSONParameters} from './geojson_worker_source.ts';
+import type {WorkerTileParameters} from './worker_source.ts';
 
 /**
  * Options object for GeoJSONSource.
@@ -68,8 +72,46 @@ export type SetClusterOptions = {
 };
 
 /**
+ * The cluster options currently configured on a source, as returned by `getClusterOptions`
+ */
+export type GetClusterOptions = {
+    /**
+     * Whether or not the source is clustered
+     */
+    cluster: boolean;
+    /**
+     * The cluster's max zoom
+     */
+    clusterMaxZoom: number;
+    /**
+     * The cluster's radius, in pixels
+     */
+    clusterRadius: number;
+};
+
+/**
+ * A change to the data a source's worker already has: a diff to it and a refresh of its clusters, applied in
+ * that order.
+ */
+type GeoJSONWorkerChange = {
+    diff?: GeoJSONSourceDiff;
+    /**
+     * Whether the worker has to regroup its clusters with the current options. New data needs no such
+     * refresh, since it is sent with the options current at that time.
+     */
+    updateCluster?: true;
+};
+
+/**
+ * One update of a source's data in the worker: either new data, or a change to the data it has.
+ */
+type GeoJSONWorkerUpdate = {data: GeoJSON.GeoJSON | string} | GeoJSONWorkerChange;
+
+/**
  * A source containing GeoJSON.
  * (See the [Style Specification](https://maplibre.org/maplibre-style-spec/#sources-geojson) for detailed documentation of options.)
+ *
+ * GeoJSON is tiled internally for rendering. Features exposed from rendered tiles and related events come from vector-tile data, so GeoJSON foreign members that cannot be represented by the vector-tile format are not preserved there. Keep that data separately, or map it to supported feature properties, if you need it after tiling.
  *
  * @group Sources
  *
@@ -121,7 +163,7 @@ export type SetClusterOptions = {
  * @see [Create a heatmap from points](https://maplibre.org/maplibre-gl-js/docs/examples/create-a-heatmap-layer/)
  * @see [Create and style clusters](https://maplibre.org/maplibre-gl-js/docs/examples/create-and-style-clusters/)
  */
-export class GeoJSONSource extends Evented implements Source {
+export class GeoJSONSource extends Evented<SourceEventType> implements Source {
     type: 'geojson';
     id: string;
     minzoom: number;
@@ -140,13 +182,8 @@ export class GeoJSONSource extends Evented implements Source {
     _options: GeoJSONSourceInternalOptions;
     workerOptions: GeoJSONWorkerOptions;
     map: Map;
-    actor: Actor;
-    _isUpdatingWorker: boolean;
-    _pendingWorkerUpdate: {
-        data?: GeoJSON.GeoJSON | string;
-        diff?: GeoJSONSourceDiff;
-        updateCluster?: boolean;
-    };
+    actorPromise: Promise<Actor>;
+    _workerUpdates: UpdateQueue<GeoJSONWorkerUpdate, GeoJSONWorkerSourceLoadDataResult>;
     _collectResourceTiming: boolean;
     _removed: boolean;
 
@@ -166,14 +203,18 @@ export class GeoJSONSource extends Evented implements Source {
         this.isTileClipped = true;
         this.reparseOverscaled = true;
         this._removed = false;
-        this._isUpdatingWorker = false;
-        this._pendingWorkerUpdate = {data: options.data};
+        this._workerUpdates = new UpdateQueue({
+            send: (update) => this._sendWorkerUpdate(update),
+            onResult: (update, result, replaced) => this._onWorkerUpdateResult(update, result, replaced),
+            onError: (_update, error) => this._onWorkerUpdateError(error)
+        });
+        if (options.data !== undefined) this._workerUpdates.enqueue({data: options.data});
 
-        this.actor = dispatcher.getActor();
+        this.actorPromise = dispatcher.getActor();
         this.setEventedParent(eventedParent);
 
         this._data = typeof options.data === 'string' ? {url: options.data} : {geojson: options.data};
-        this._options = extend({}, options);
+        this._options = {...options};
 
         this._collectResourceTiming = options.collectResourceTiming;
 
@@ -190,41 +231,43 @@ export class GeoJSONSource extends Evented implements Source {
         // so that it can load/parse/index the geojson data
         // extending with `options.workerOptions` helps to make it easy for
         // third-party sources to hack/reuse GeoJSONSource.
-        this.workerOptions = extend({
+        this.workerOptions = {
             source: this.id,
-            cluster: options.cluster || false,
             geojsonVtOptions: {
                 buffer: this._pixelsToTileUnits(options.buffer !== undefined ? options.buffer : 128),
                 tolerance: this._pixelsToTileUnits(options.tolerance !== undefined ? options.tolerance : 0.375),
                 extent: EXTENT,
                 maxZoom: this.maxzoom,
                 lineMetrics: options.lineMetrics || false,
-                generateId: options.generateId || false
+                generateId: options.generateId || false,
+                promoteId: this._promoteIdKey,
+                cluster: options.cluster || false,
+                clusterOptions: {
+                    maxZoom: this._getClusterMaxZoom(options.clusterMaxZoom),
+                    minPoints: Math.max(2, options.clusterMinPoints || 2),
+                    extent: EXTENT,
+                    radius: this._pixelsToTileUnits(options.clusterRadius || 50),
+                    log: false,
+                    generateId: options.generateId || false
+                },
             },
-            superclusterOptions: {
-                maxZoom: this._getClusterMaxZoom(options.clusterMaxZoom),
-                minPoints: Math.max(2, options.clusterMinPoints || 2),
-                extent: EXTENT,
-                radius: this._pixelsToTileUnits(options.clusterRadius || 50),
-                log: false,
-                generateId: options.generateId || false
-            },
-            clusterProperties: options.clusterProperties,
-            filter: options.filter
-        }, options.workerOptions);
-
-        // send the promoteId to the worker to have more flexible updates, but only if it is a string
-        if (typeof this.promoteId === 'string') {
-            this.workerOptions.promoteId = this.promoteId;
-        }
+            clusterProperties: options.clusterProperties as GeoJSONWorkerOptions['clusterProperties'],
+            filter: options.filter,
+            ...options.workerOptions,
+        };
     }
 
-    private _hasPendingWorkerUpdate(): boolean {
-        return this._pendingWorkerUpdate.data !== undefined || this._pendingWorkerUpdate.diff !== undefined || this._pendingWorkerUpdate.updateCluster;
+    /** The `promoteId` property name, when it is a plain string. */
+    private get _promoteIdKey(): string | undefined {
+        return typeof this.promoteId === 'string' ? this.promoteId : undefined;
     }
 
     private _pixelsToTileUnits(pixelValue: number): number {
         return pixelValue * (EXTENT / this.tileSize);
+    }
+
+    private _tileUnitsToPixels(tileUnitValue: number): number {
+        return tileUnitValue / (EXTENT / this.tileSize);
     }
 
     private _getClusterMaxZoom(clusterMaxZoom: number): number {
@@ -235,11 +278,15 @@ export class GeoJSONSource extends Evented implements Source {
         return effectiveClusterMaxZoom;
     }
 
-    async load() {
-        await this._updateWorkerData();
+    async load(): Promise<void> {
+        if (this._workerUpdates.isIdle()) {
+            warnOnce(`No pending worker updates for GeoJSONSource ${this.id}.`);
+            return;
+        }
+        await this._workerUpdates.flush();
     }
 
-    onAdd(map: Map) {
+    onAdd(map: Map): void {
         this.map = map;
         this.load();
     }
@@ -248,16 +295,11 @@ export class GeoJSONSource extends Evented implements Source {
      * Sets the GeoJSON data and re-renders the map.
      *
      * @param data - A GeoJSON data object or a URL to one. The latter is preferable in the case of large GeoJSON files.
-     * @param waitForCompletion - If true, the method will return a promise that resolves when set data is complete.
      */
-    setData(data: GeoJSON.GeoJSON | string, waitForCompletion: true): Promise<void>;
-    setData(data: GeoJSON.GeoJSON | string, waitForCompletion?: false): this;
-    setData(data: GeoJSON.GeoJSON | string, waitForCompletion?: boolean): this | Promise<void> {
+    setData(data: GeoJSON.GeoJSON | string): Promise<void> {
         this._data = typeof data === 'string' ? {url: data} : {geojson: data};
-        this._pendingWorkerUpdate = {data};
-        const updatePromise = this._updateWorkerData();
-        if (waitForCompletion) return updatePromise;
-        return this;
+        this._workerUpdates.replace({data});
+        return this._workerUpdates.flush();
     }
 
     /**
@@ -273,25 +315,27 @@ export class GeoJSONSource extends Evented implements Source {
      * Updates are applied on a best-effort basis, updating an ID that does not exist will not result in an error.
      *
      * @param diff - The changes that need to be applied.
-     * @param waitForCompletion - If true, the method will return a promise that resolves when the update is complete.
      */
-    updateData(diff: GeoJSONSourceDiff, waitForCompletion: true): Promise<void>;
-    updateData(diff: GeoJSONSourceDiff, waitForCompletion?: false): this;
-    updateData(diff: GeoJSONSourceDiff, waitForCompletion?: boolean): this | Promise<void> {
-        this._pendingWorkerUpdate.diff = mergeSourceDiffs(this._pendingWorkerUpdate.diff, diff);
-        const updatePromise = this._updateWorkerData();
-        if (waitForCompletion) return updatePromise;
-        return this;
+    updateData(diff: GeoJSONSourceDiff): Promise<void> {
+        const waiting = this._getWaitingWorkerChange();
+        if (waiting) {
+            waiting.diff = mergeSourceDiffs(waiting.diff, diff, this._promoteIdKey);
+        } else {
+            this._workerUpdates.enqueue({diff});
+        }
+        return this._workerUpdates.flush();
     }
 
     /**
      * Allows to get the source's actual GeoJSON data.
      *
+     * Data set as a URL is returned once it has loaded.
+     *
      * @returns a promise which resolves to the source's actual GeoJSON data
      */
     async getData(): Promise<GeoJSON.GeoJSON> {
-        if (this._data.url) {
-            await this.once('data'); // wait for loading to complete
+        while (this._data.url) {
+            await this.once('data');
         }
         if (this._data.geojson) {
             return this._data.geojson;
@@ -320,17 +364,52 @@ export class GeoJSONSource extends Evented implements Source {
      * map.getSource('some id').setClusterOptions({cluster: false, clusterRadius: 50, clusterMaxZoom: 14});
      * ```
      */
-    setClusterOptions(options: SetClusterOptions): this {
-        this.workerOptions.cluster = options.cluster;
+    setClusterOptions(options: SetClusterOptions): Promise<void> {
+        this.workerOptions.geojsonVtOptions.cluster = options.cluster;
         if (options.clusterRadius !== undefined) {
-            this.workerOptions.superclusterOptions.radius = this._pixelsToTileUnits(options.clusterRadius);
+            this.workerOptions.geojsonVtOptions.clusterOptions.radius = this._pixelsToTileUnits(options.clusterRadius);
         }
         if (options.clusterMaxZoom !== undefined) {
-            this.workerOptions.superclusterOptions.maxZoom = this._getClusterMaxZoom(options.clusterMaxZoom);
+            this.workerOptions.geojsonVtOptions.clusterOptions.maxZoom = this._getClusterMaxZoom(options.clusterMaxZoom);
         }
-        this._pendingWorkerUpdate.updateCluster = true;
-        this._updateWorkerData();
-        return this;
+        if (!this._workerUpdates.some((update) => 'data' in update)) {
+            const waiting = this._getWaitingWorkerChange();
+            if (waiting) {
+                waiting.updateCluster = true;
+            } else {
+                this._workerUpdates.enqueue({updateCluster: true});
+            }
+        }
+        return this._workerUpdates.flush();
+    }
+
+    /**
+     * The change queued last for the worker, which a later change merges into, if it is still waiting to be sent.
+     * Returns `undefined` when nothing is waiting or the update queued last is new data, which a change has to
+     * wait behind instead.
+     */
+    private _getWaitingWorkerChange(): GeoJSONWorkerChange | undefined {
+        const top = this._workerUpdates.top();
+        return top && !('data' in top) ? top : undefined;
+    }
+
+    /**
+     * Gets the cluster options currently configured on the source.
+     * The returned values mirror the options accepted by `setClusterOptions`.
+     *
+     * @returns the source's current cluster options
+     * @example
+     * ```ts
+     * const {cluster, clusterMaxZoom, clusterRadius} = map.getSource('some id').getClusterOptions();
+     * ```
+     */
+    getClusterOptions(): GetClusterOptions {
+        const {cluster, clusterOptions} = this.workerOptions.geojsonVtOptions;
+        return {
+            cluster,
+            clusterMaxZoom: clusterOptions.maxZoom,
+            clusterRadius: this._tileUnitsToPixels(clusterOptions.radius)
+        };
     }
 
     /**
@@ -339,8 +418,8 @@ export class GeoJSONSource extends Evented implements Source {
      * @param clusterId - The value of the cluster's `cluster_id` property.
      * @returns a promise that is resolved with the zoom number
      */
-    getClusterExpansionZoom(clusterId: number): Promise<number> {
-        return this.actor.sendAsync({type: MessageType.getClusterExpansionZoom, data: {type: this.type, clusterId, source: this.id}});
+    async getClusterExpansionZoom(clusterId: number): Promise<number> {
+        return (await this.actorPromise).sendAsync({type: MessageType.getClusterExpansionZoom, data: {type: this.type, clusterId, source: this.id}});
     }
 
     /**
@@ -349,8 +428,8 @@ export class GeoJSONSource extends Evented implements Source {
      * @param clusterId - The value of the cluster's `cluster_id` property.
      * @returns a promise that is resolved when the features are retrieved
      */
-    getClusterChildren(clusterId: number): Promise<Array<GeoJSON.Feature>> {
-        return this.actor.sendAsync({type: MessageType.getClusterChildren, data: {type: this.type, clusterId, source: this.id}});
+    async getClusterChildren(clusterId: number): Promise<GeoJSON.Feature[]> {
+        return (await this.actorPromise).sendAsync({type: MessageType.getClusterChildren, data: {type: this.type, clusterId, source: this.id}});
     }
 
     /**
@@ -378,8 +457,8 @@ export class GeoJSONSource extends Evented implements Source {
      * });
      * ```
      */
-    getClusterLeaves(clusterId: number, limit: number, offset: number): Promise<Array<GeoJSON.Feature>> {
-        return this.actor.sendAsync({type: MessageType.getClusterLeaves, data: {
+    async getClusterLeaves(clusterId: number, limit: number, offset: number): Promise<GeoJSON.Feature[]> {
+        return (await this.actorPromise).sendAsync({type: MessageType.getClusterLeaves, data: {
             type: this.type,
             source: this.id,
             clusterId,
@@ -389,115 +468,103 @@ export class GeoJSONSource extends Evented implements Source {
     }
 
     /**
-     * Responsible for invoking WorkerSource's geojson.loadData target, which
-     * handles loading the geojson data and preparing to serve it up as tiles,
-     * using geojson-vt or supercluster as appropriate.
-     */
-    async _updateWorkerData(): Promise<void> {
-        if (this._isUpdatingWorker) return;
-
-        if (!this._hasPendingWorkerUpdate()) {
-            warnOnce(`No pending worker updates for GeoJSONSource ${this.id}.`);
-            return;
-        }
-
-        const {data, diff, updateCluster} = this._pendingWorkerUpdate;
-        const params = this._getLoadGeoJSONParameters(data, diff, updateCluster);
-
-        if (data !== undefined) {
-            this._pendingWorkerUpdate.data = undefined;
-        } else if (diff) {
-            this._pendingWorkerUpdate.diff = undefined;
-        } else if (updateCluster) {
-            this._pendingWorkerUpdate.updateCluster = undefined;
-        }
-
-        await this._dispatchWorkerUpdate(params);
-    }
-
-    /**
      * Create the parameters object that will be sent to the worker and used to load GeoJSON.
      */
-    private _getLoadGeoJSONParameters(data: string | GeoJSON.GeoJSON<GeoJSON.Geometry>, diff: GeoJSONSourceDiff, updateCluster: boolean): LoadGeoJSONParameters | undefined {
-        const params: LoadGeoJSONParameters = extend({type: this.type}, this.workerOptions);
+    private async _getLoadGeoJSONParameters(update: GeoJSONWorkerUpdate): Promise<LoadGeoJSONParameters> {
+        const params: LoadGeoJSONParameters = {type: this.type, source: this.id, ...this.workerOptions};
+        const crs = this._getCRSParameters();
+        if (crs) params.crs = crs;
 
-        // Data comes from a remote url
-        if (typeof data === 'string') {
-            params.request = this.map._requestManager.transformRequest(browser.resolveURL(data as string), ResourceType.Source);
+        if (!('data' in update)) {
+            if (update.diff) params.dataDiff = update.diff;
+            if (update.updateCluster) params.updateCluster = true;
+            return params;
+        }
+
+        if (typeof update.data === 'string') {
+            params.request = await this.map._requestManager.transformRequest(browser.resolveURL(update.data), 'Source');
             params.request.collectResourceTiming = this._collectResourceTiming;
             return params;
         }
 
-        // Data is a geojson object
-        if (data !== undefined) {
-            params.data = data;
-            return params;
-        }
-
-        // Data is a differential update
-        if (diff) {
-            params.dataDiff = diff;
-            return params;
-        }
-
-        // Update supercluster with the latest worker cluster options
-        if (updateCluster) {
-            params.updateCluster = true;
-            return params;
-        }
+        params.data = update.data;
+        return params;
     }
 
     /**
-     * Send the worker update data from the main thread to the worker
+     * The map's registered projection as the workers take it, see {@link LoadGeoJSONParameters.crs}. The workers can
+     * build a projection's converter from its `definition`, or the built-in identity one without, so any other
+     * projection is left out with a warning.
      */
-    private async _dispatchWorkerUpdate(options: LoadGeoJSONParameters) {
-        this._isUpdatingWorker = true;
-        this.fire(new Event('dataloading', {dataType: 'source'}));
-
-        try {
-            const result = await this.actor.sendAsync({type: MessageType.loadData, data: options});
-            this._isUpdatingWorker = false;
-
-            if (this._removed || result.abandoned) {
-                this.fire(new Event('dataabort', {dataType: 'source'}));
-                return;
-            }
-
-            // Update the copy of the data in this source with the worker result. (only sent for url based geojson data)
-            if (result.data) {
-                this._data = {geojson: result.data};
-            }
-
-            const affectedGeometries = this._applyDiffToSource(options.dataDiff);
-            const shouldReloadTileOptions = this._getShouldReloadTileOptions(affectedGeometries);
-
-            const eventData = {dataType: 'source'};
-            this._applyResourceTiming(eventData, result);
-
-            // Fire the metadata event to let the TileManager know it's ok to start requesting tiles.
-            this.fire(new Event('data', {...eventData, sourceDataType: 'metadata'}));
-            this.fire(new Event('data', {...eventData, sourceDataType: 'content', shouldReloadTileOptions}));
-        } catch (err) {
-            this._isUpdatingWorker = false;
-
-            if (this._removed) {
-                this.fire(new Event('dataabort', {dataType: 'source'}));
-                return;
-            }
-
-            this.fire(new ErrorEvent(err));
-        } finally {
-            // If there is more pending data, update the worker again.
-            if (this._hasPendingWorkerUpdate()) {
-                this._updateWorkerData();
-            }
+    private _getCRSParameters(): LoadGeoJSONParameters['crs'] | undefined {
+        const crs = getRegisteredProjection(this.map?.style?.projection?.name);
+        if (!crs) return undefined;
+        if (!crs.definition && crs !== identityCrs) {
+            warnOnce(`GeoJSON source "${this.id}" is drawn in the wrong place: the projection "${crs.name}" has no \`definition\` to project its data with.`);
+            return undefined;
         }
+        return {name: crs.name, definition: crs.definition, tileMatrixSet: crs.tileMatrixSet};
+    }
+
+    /**
+     * Responsible for invoking WorkerSource's geojson.loadData target, which
+     * handles loading the geojson data and preparing to serve it up as tiles,
+     * using geojson-vt or supercluster as appropriate.
+     */
+    private async _sendWorkerUpdate(update: GeoJSONWorkerUpdate): Promise<GeoJSONWorkerSourceLoadDataResult> {
+        this.fire(new MapSourceDataEvent('dataloading'));
+        const params = await this._getLoadGeoJSONParameters(update);
+        return (await this.actorPromise).sendAsync({type: MessageType.loadData, data: params});
+    }
+
+    /**
+     * Applies the result of a worker update to this source and fires the events that reload its tiles.
+     *
+     * The worker sends back the data it loaded from a URL, which becomes this source's copy of the data.
+     *
+     * An update that a `setData` call replaced while it was being sent leaves this source's copy of the data alone,
+     * since the data its result describes is no longer the source's, and still fires its events.
+     *
+     * A diff reloads only the tiles it touches, but a cluster refresh can regroup points on any tile,
+     * so an update that carries one reloads every tile, whatever diff comes with it. So does any diff on a map in a
+     * registered projection, where the lng/lat box of a tile, see {@link tileIdToLngLatBounds}, can miss part of it.
+     */
+    private _onWorkerUpdateResult(update: GeoJSONWorkerUpdate, result: GeoJSONWorkerSourceLoadDataResult, replaced: boolean) {
+        if (this._removed || result.abandoned) {
+            this.fire(new MapSourceDataEvent('dataabort'));
+            return;
+        }
+
+        if (result.data && !replaced) {
+            this._data = {geojson: result.data};
+        }
+
+        const diff = 'data' in update || replaced ? undefined : update.diff;
+        const affectedGeometries = this._applyDiffToSource(diff);
+        const refreshesClusters = !('data' in update) && update.updateCluster;
+        const reloadsEveryTile = refreshesClusters || this.map?.style?.projection?.worldCoordinateHelper.wraps === false;
+        const shouldReloadTileOptions = reloadsEveryTile ? undefined : this._getShouldReloadTileOptions(affectedGeometries);
+
+        const eventData: {resourceTiming?: PerformanceResourceTiming[]} = {};
+        this._applyResourceTiming(eventData, result);
+
+        // Fire the metadata event to let the TileManager know it's ok to start requesting tiles.
+        this.fire(new MapSourceDataEvent('data', {...eventData, sourceDataType: 'metadata'}));
+        this.fire(new MapSourceDataEvent('data', {...eventData, sourceDataType: 'content', shouldReloadTileOptions}));
+    }
+
+    private _onWorkerUpdateError(error: unknown) {
+        if (this._removed) {
+            this.fire(new MapSourceDataEvent('dataabort'));
+            return;
+        }
+        this.fire(new ErrorEvent(ensureError(error)));
     }
 
     /**
      * Apply resource timing data to the event object.
      */
-    private _applyResourceTiming(eventData: {dataType: string}, result: GeoJSONWorkerSourceLoadDataResult) {
+    private _applyResourceTiming(eventData: {resourceTiming?: PerformanceResourceTiming[]}, result: GeoJSONWorkerSourceLoadDataResult) {
         if (!this._collectResourceTiming) return;
 
         const timingData = result.resourceTiming?.[this.id];
@@ -506,20 +573,21 @@ export class GeoJSONSource extends Evented implements Source {
         const resourceTiming = timingData.slice(0);
         if (!resourceTiming?.length) return;
 
-        extend(eventData, {resourceTiming});
+        eventData.resourceTiming = resourceTiming;
     }
 
     /**
      * Apply a diff to this source's data and return the affected feature geometries.
      * @param diff - The {@link GeoJSONSourceDiff} to apply.
-     * @returns The affected geometries, or undefined if the diff is not applicable or all geometries are affected.
+     * @returns The affected geometries, or undefined if the diff is not applicable or all geometries are affected,
+     * as they are whenever the source is clustered: a changed point can regroup clusters on any tile.
      */
     private _applyDiffToSource(diff: GeoJSONSourceDiff): GeoJSON.Geometry[] | undefined {
         if (!diff) {
             return undefined;
         }
 
-        const promoteId = typeof this.promoteId === 'string' ? this.promoteId : undefined;
+        const promoteId = this._promoteIdKey;
 
         // Lazily convert `this._data` to updateable if it's not already
         if (!this._data.url && !this._data.updateable) {
@@ -533,7 +601,7 @@ export class GeoJSONSource extends Evented implements Source {
         }
         const affectedGeometries = applySourceDiff(this._data.updateable, diff, promoteId);
 
-        if (diff.removeAll || this._options.cluster) {
+        if (diff.removeAll || this.workerOptions.geojsonVtOptions.cluster) {
             return undefined;
         }
 
@@ -542,6 +610,7 @@ export class GeoJSONSource extends Evented implements Source {
 
     /**
      * Get options for use in determining whether to reload a tile based on the modified features.
+     * A geometry without coordinates is on no tile, so it adds no bounds.
      * @param affectedGeometries - The feature geometries affected by the update.
      * @returns A {@link GeoJSONSourceShouldReloadTileOptions} object which contains an array of affected bounds caused by the update.
      */
@@ -550,16 +619,20 @@ export class GeoJSONSource extends Evented implements Source {
 
         const affectedBounds = affectedGeometries
             .filter(Boolean)
-            .map(g => getGeoJSONBounds(g));
+            .map(g => getGeoJSONBounds(g))
+            .filter(bounds => !bounds.isEmpty());
 
         return {affectedBounds};
     }
 
     /**
      * Determine whether a tile should be reloaded based on a set of options associated with a {@link MapSourceDataChangedEvent}.
+     * A tile is reloaded if it contains, or will contain, an updated feature.
+     * The worker tiles a coordinate past the edge of the world on that edge,
+     * so the affected bounds are clamped to the latitudes of the world before they are compared with the tile.
      * @internal
      */
-    shouldReloadTile(tile: Tile, {affectedBounds}: GeoJSONSourceShouldReloadTileOptions) : boolean {
+    shouldReloadTile(tile: Tile, {affectedBounds}: GeoJSONSourceShouldReloadTileOptions): boolean {
         if (tile.state === 'loading') {
             return true;
         }
@@ -567,14 +640,21 @@ export class GeoJSONSource extends Evented implements Source {
             return false;
         }
 
-        // Update the tile if contained or will contain an updated feature.
         const {buffer, extent} = this.workerOptions.geojsonVtOptions;
+        const worldCoordinateHelper = this.map.style.projection.worldCoordinateHelper;
         const tileBounds = tileIdToLngLatBounds(
             tile.tileID.canonical,
-            buffer / extent
+            buffer / extent,
+            worldCoordinateHelper
         );
+        const north = worldCoordinateHelper.lngLatFromWorld(0, 0).lat;
+        const south = worldCoordinateHelper.lngLatFromWorld(0, 1).lat;
         for (const bounds of affectedBounds) {
-            if (tileBounds.intersects(bounds)) {
+            const clampedBounds = new LngLatBounds(
+                [bounds.getWest(), clamp(bounds.getSouth(), south, north)],
+                [bounds.getEast(), clamp(bounds.getNorth(), south, north)]
+            );
+            if (tileBounds.intersects(clampedBounds)) {
                 return true;
             }
         }
@@ -583,12 +663,12 @@ export class GeoJSONSource extends Evented implements Source {
     }
 
     loaded(): boolean {
-        return !this._isUpdatingWorker && !this._hasPendingWorkerUpdate();
+        return this._workerUpdates.isIdle();
     }
 
     async loadTile(tile: Tile): Promise<void> {
         const message = !tile.actor ?  MessageType.loadTile :  MessageType.reloadTile;
-        tile.actor = this.actor;
+        tile.actor = await this.actorPromise;
         const params: WorkerTileParameters = {
             type: this.type,
             uid: tile.uid,
@@ -604,16 +684,24 @@ export class GeoJSONSource extends Evented implements Source {
         };
 
         tile.abortController = new AbortController();
-        const data = await this.actor.sendAsync({type: message, data: params}, tile.abortController);
-        delete tile.abortController;
-        tile.unloadVectorData();
+        try {
+            const data = await (await this.actorPromise).sendAsync({type: message, data: params}, tile.abortController);
+            delete tile.abortController;
+            tile.unloadVectorData();
 
-        if (!tile.aborted) {
-            tile.loadVectorData(data, this.map.painter, message ===  MessageType.reloadTile);
+            if (!tile.aborted) {
+                tile.loadVectorData(data, this.map.style, message ===  MessageType.reloadTile);
+            }
+        } catch (err) {
+            delete tile.abortController;
+            if (tile.aborted || isAbortError(err)) {
+                return;
+            }
+            throw err;
         }
     }
 
-    async abortTile(tile: Tile) {
+    async abortTile(tile: Tile): Promise<void> {
         if (tile.abortController) {
             tile.abortController.abort();
             delete tile.abortController;
@@ -621,26 +709,29 @@ export class GeoJSONSource extends Evented implements Source {
         tile.aborted = true;
     }
 
-    async unloadTile(tile: Tile) {
+    async unloadTile(tile: Tile): Promise<void> {
         tile.unloadVectorData();
-        await this.actor.sendAsync({type: MessageType.removeTile, data: {uid: tile.uid, type: this.type, source: this.id}});
+        await (await this.actorPromise).sendAsync({type: MessageType.removeTile, data: {uid: tile.uid, type: this.type, source: this.id}});
     }
 
-    onRemove() {
+    /**
+     * Drops the worker updates waiting to be sent, which would otherwise rebuild the worker's state for a source
+     * that is gone. The update being sent ends in a `dataabort` event.
+     */
+    onRemove(): void {
         this._removed = true;
-        this.actor.sendAsync({type: MessageType.removeSource, data: {type: this.type, source: this.id}});
+        this._workerUpdates.clear();
+        this.actorPromise.then(actor => actor.sendAsync({type: MessageType.removeSource, data: {type: this.type, source: this.id}}));
     }
 
     serialize(): GeoJSONSourceSpecification {
-        return extend({}, this._options, {
-            type: this.type,
+        return {...this._options, type: this.type,
             data: this._data.updateable ?
                 {
                     type: 'FeatureCollection',
                     features: Array.from(this._data.updateable.values())
                 } :
-                this._data.url || this._data.geojson
-        });
+                this._data.url || this._data.geojson};
     }
 
     hasTransition() {

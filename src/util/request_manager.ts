@@ -1,19 +1,18 @@
-import type {RequestParameters} from './ajax';
-import {config} from './config';
+import type {RequestParameters} from './ajax.ts';
+import {config} from './config.ts';
 
 /**
  * A type of MapLibre resource.
  */
-export const enum ResourceType {
-    Glyphs = 'Glyphs',
-    Image = 'Image',
-    Source = 'Source',
-    SpriteImage = 'SpriteImage',
-    SpriteJSON = 'SpriteJSON',
-    Style = 'Style',
-    Tile = 'Tile',
-    Unknown = 'Unknown',
-}
+export type ResourceType =
+    | 'Glyphs'
+    | 'Image'
+    | 'Source'
+    | 'SpriteImage'
+    | 'SpriteJSON'
+    | 'Style'
+    | 'Tile'
+    | 'Unknown';
 
 type UrlObject = {
     protocol: string;
@@ -23,10 +22,10 @@ type UrlObject = {
 };
 
 /**
- * This function is used to tranform a request.
+ * This function is used to transform a request.
  * It is used just before executing the relevant request.
  */
-export type RequestTransformFunction = (url: string, resourceType?: ResourceType) => RequestParameters | undefined;
+export type RequestTransformFunction = (url: string, resourceType?: ResourceType) => RequestParameters | Promise<RequestParameters> | undefined;
 export type RequestTransformFunctionCustom = (url: string, resourceType?: ResourceType, accessToken?: string | null | void) => RequestParameters;
 
 export class RequestManager {
@@ -43,7 +42,7 @@ export class RequestManager {
        // console.log('accessToken', accessToken);
     }
 
-    transformRequest(url: string, type: ResourceType) {
+    transformRequest(url: string, type: ResourceType): RequestParameters | Promise<RequestParameters> {
         if (this.transformRequestFnCustom) {
             url = this.transformRequestFnCustom(url, type, this._customAccessToken)['url'];
         }
@@ -63,11 +62,15 @@ export class RequestManager {
         return url;
     }
 
-    setTransformRequest(transformRequest: RequestTransformFunction | null) {
+    setTransformRequest(transformRequest: RequestTransformFunction | null): void {
         this._transformRequestFn = transformRequest;
     }
 
-    setTransformRequestMapAbc(transformRequest: RequestTransformFunction) {
+    getTransformRequest(): RequestTransformFunction | null {
+        return this._transformRequestFn;
+    }
+
+    setTransformRequestMapAbc(transformRequest: RequestTransformFunctionCustom) {
         this.transformRequestFnCustom = transformRequest;
     }
 }

@@ -1,13 +1,13 @@
-import type Point from '@mapbox/point-geometry';
-import {StyleLayer, type QueryIntersectsFeatureParams} from '../style_layer';
+import {StyleLayer, type QueryIntersectsFeatureParams} from '../style_layer.ts';
+import {CircleBucket} from '../../data/bucket/circle_bucket.ts';
+import {circleIntersection, getMaximumPaintValue, projectQueryGeometry, translateDistance, translate} from '../query_utils.ts';
+import properties, {type CircleLayoutPropsPossiblyEvaluated, type CirclePaintPropsPossiblyEvaluated} from './circle_style_layer_properties.g.ts';
 
-import {CircleBucket} from '../../data/bucket/circle_bucket';
-import {circleIntersection, getMaximumPaintValue, projectQueryGeometry, translateDistance, translate} from '../query_utils';
-import properties, {type CircleLayoutPropsPossiblyEvaluated, type CirclePaintPropsPossiblyEvaluated} from './circle_style_layer_properties.g';
-import {type Transitionable, type Transitioning, type Layout, type PossiblyEvaluated} from '../properties';
+import type {Transitionable, Transitioning, Layout, PossiblyEvaluated} from '../properties.ts';
+import type Point from '@mapbox/point-geometry';
 import type {LayerSpecification} from '@maplibre/maplibre-gl-style-spec';
-import type {Bucket, BucketParameters} from '../../data/bucket';
-import type {CircleLayoutProps, CirclePaintProps} from './circle_style_layer_properties.g';
+import type {Bucket, BucketParameters} from '../../data/bucket.ts';
+import type {CircleLayoutProps, CirclePaintProps} from './circle_style_layer_properties.g.ts';
 
 export const isCircleStyleLayer = (layer: StyleLayer): layer is CircleStyleLayer => layer.type === 'circle';
 
@@ -26,7 +26,7 @@ export class CircleStyleLayer extends StyleLayer {
         super(layer, properties, globalState);
     }
 
-    createBucket(parameters: BucketParameters<any>) {
+    createBucket(parameters: BucketParameters<any>): CircleBucket<any> {
         return new CircleBucket(parameters);
     }
 
@@ -42,7 +42,7 @@ export class CircleStyleLayer extends StyleLayer {
         feature,
         featureState,
         geometry,
-        transform,
+        projectedCamera,
         pixelsToTileUnits,
         unwrappedTileID,
         getElevation}: QueryIntersectsFeatureParams
@@ -50,7 +50,7 @@ export class CircleStyleLayer extends StyleLayer {
         const translatedPolygon = translate(queryGeometry,
             this.paint.get('circle-translate'),
             this.paint.get('circle-translate-anchor'),
-            -transform.bearingInRadians, pixelsToTileUnits);
+            -projectedCamera.bearingInRadians, pixelsToTileUnits);
         const radius = this.paint.get('circle-radius').evaluate(feature, featureState);
         const stroke = this.paint.get('circle-stroke-width').evaluate(feature, featureState);
         const size  = radius + stroke;
@@ -63,20 +63,20 @@ export class CircleStyleLayer extends StyleLayer {
         const pitchScale = this.paint.get('circle-pitch-scale');
         const pitchAlignment = this.paint.get('circle-pitch-alignment');
 
-        let transformedPolygon: Array<Point>;
+        let transformedPolygon: Point[];
         let transformedSize: number;
         if (pitchAlignment === 'map') {
             transformedPolygon = translatedPolygon;
             transformedSize = size * pixelsToTileUnits;
         } else {
-            transformedPolygon = projectQueryGeometry(translatedPolygon, transform, unwrappedTileID, getElevation);
+            transformedPolygon = projectQueryGeometry(translatedPolygon, projectedCamera, unwrappedTileID, getElevation);
             transformedSize = size;
         }
 
         return circleIntersection({
             queryGeometry: transformedPolygon,
             size: transformedSize,
-            transform,
+            projectedCamera,
             unwrappedTileID,
             getElevation,
             pitchAlignment,

@@ -1,29 +1,25 @@
-import {FeatureIndex} from '../data/feature_index';
-import {performSymbolLayout} from '../symbol/symbol_layout';
-import {CollisionBoxArray} from '../data/array_types.g';
-import {DictionaryCoder} from '../util/dictionary_coder';
-import {SymbolBucket} from '../data/bucket/symbol_bucket';
-import {LineBucket} from '../data/bucket/line_bucket';
-import {FillBucket} from '../data/bucket/fill_bucket';
-import {FillExtrusionBucket} from '../data/bucket/fill_extrusion_bucket';
-import {warnOnce, mapObject} from '../util/util';
-import {ImageAtlas} from '../render/image_atlas';
-import {GlyphAtlas} from '../render/glyph_atlas';
-import {EvaluationParameters} from '../style/evaluation_parameters';
-import {OverscaledTileID} from '../tile/tile_id';
+import {FeatureIndex} from '../data/feature_index.ts';
+import {CollisionBoxArray} from '../data/array_types.g.ts';
+import {DictionaryCoder} from '../util/dictionary_coder.ts';
+import {warnOnce} from '../util/util.ts';
+import {ImageAtlas} from '../render/image_atlas.ts';
+import {GlyphAtlas} from '../render/glyph_atlas.ts';
+import {EvaluationParameters} from '../style/evaluation_parameters.ts';
+import {OverscaledTileID} from '../tile/tile_id.ts';
+import {type GetDashesResponse, MessageType, type GetImagesResponse} from '../util/actor_messages.ts';
 
-import type {Bucket} from '../data/bucket';
-import type {IActor} from '../util/actor';
-import type {StyleLayer} from '../style/style_layer';
-import type {StyleLayerIndex} from '../style/style_layer_index';
+import type {Bucket, PopulateParameters} from '../data/bucket.ts';
+import type {IActor} from '../util/actor.ts';
+import type {StyleLayer} from '../style/style_layer.ts';
+import type {StyleLayerIndex} from '../style/style_layer_index.ts';
+import type {GlyphMap} from '../style/style_glyph.ts';
 import type {
     WorkerTileParameters,
-    WorkerTileResult,
-} from '../source/worker_source';
+    WorkerTileWithData,
+} from './worker_source.ts';
 import type {PromoteIdSpecification} from '@maplibre/maplibre-gl-style-spec';
 import type {VectorTileLike} from '@maplibre/vt-pbf';
-import {type GetDashesResponse, MessageType, type GetGlyphsResponse, type GetImagesResponse} from '../util/actor_messages';
-import type {SubdivisionGranularitySetting} from '../render/subdivision_granularity_settings';
+import type {SubdivisionGranularitySetting} from '../render/subdivision_granularity_settings.ts';
 export class WorkerTile {
     tileID: OverscaledTileID;
     uid: string | number;
@@ -37,12 +33,16 @@ export class WorkerTile {
     collectResourceTiming: boolean;
     returnDependencies: boolean;
 
-    status: 'parsing' | 'done';
     data: VectorTileLike;
     collisionBoxArray: CollisionBoxArray;
 
     abort: AbortController;
     vectorTile: VectorTileLike;
+    /**
+     * The etag of the response this tile was loaded from. A reload has no new response, so it is returned again
+     * to keep the main thread's tile etag intact for the next expiry refresh.
+     */
+    etag?: string;
     inFlightDependencies: AbortController[];
 
     constructor(params: WorkerTileParameters) {
@@ -60,8 +60,7 @@ export class WorkerTile {
         this.inFlightDependencies = [];
     }
 
-    async parse(data: VectorTileLike, layerIndex: StyleLayerIndex, availableImages: Array<string>, actor: IActor, subdivisionGranularity: SubdivisionGranularitySetting): Promise<WorkerTileResult> {
-        this.status = 'parsing';
+    async parse(data: VectorTileLike, layerIndex: StyleLayerIndex, availableImages: string[], actor: IActor, subdivisionGranularity: SubdivisionGranularitySetting): Promise<WorkerTileWithData> {
         this.data = data;
 
         this.collisionBoxArray = new CollisionBoxArray();
@@ -72,7 +71,7 @@ export class WorkerTile {
 
         const buckets: {[_: string]: Bucket} = {};
 
-        const options = {
+        const options: PopulateParameters = {
             featureIndex,
             iconDependencies: {},
             patternDependencies: {},
@@ -99,6 +98,7 @@ export class WorkerTile {
             for (let index = 0; index < sourceLayer.length; index++) {
                 const feature = sourceLayer.feature(index);
                 const id = featureIndex.getId(feature, sourceLayerId);
+                featureIndex.setPromotedId(feature, sourceLayerId, id);
                 features.push({feature, id, index, sourceLayerIndex});
             }
 
@@ -127,14 +127,15 @@ export class WorkerTile {
             }
         }
 
-        // options.glyphDependencies looks like: {"SomeFontName":{"10":true,"32":true}}
-        // this line makes an object like: {"SomeFontName":[10,32]}
-        const stacks: {[_: string]: Array<number>} = mapObject(options.glyphDependencies, (glyphs) => Object.keys(glyphs).map(Number));
+        const stacks = Object.fromEntries(Object.entries(options.glyphDependencies).map(([stack, variants]) =>
+            [stack, Object.fromEntries(Object.entries(variants).map(([variant, glyphs]) => [variant, Object.keys(glyphs)]))]));
 
-        this.inFlightDependencies.forEach((request) => request?.abort());
+        for (const request of this.inFlightDependencies) {
+            request?.abort();
+        }
         this.inFlightDependencies = [];
 
-        let getGlyphsPromise = Promise.resolve<GetGlyphsResponse>({});
+        let getGlyphsPromise = Promise.resolve<GlyphMap>({});
         if (Object.keys(stacks).length) {
             const abortController = new AbortController();
             this.inFlightDependencies.push(abortController);
@@ -172,25 +173,23 @@ export class WorkerTile {
 
         for (const key in buckets) {
             const bucket = buckets[key];
-            if (bucket instanceof SymbolBucket) {
-                recalculateLayers(bucket.layers, this.zoom, availableImages);
-                performSymbolLayout({
-                    bucket,
-                    glyphMap,
-                    glyphPositions: glyphAtlas.positions,
-                    imageMap: iconMap,
-                    imagePositions: imageAtlas.iconPositions,
-                    showCollisionBoxes: this.showCollisionBoxes,
-                    canonical: this.tileID.canonical,
-                    subdivisionGranularity: options.subdivisionGranularity
-                });
-            } else if (bucket.hasDependencies && (bucket instanceof FillBucket || bucket instanceof FillExtrusionBucket || bucket instanceof LineBucket)) {
-                recalculateLayers(bucket.layers, this.zoom, availableImages);
-                bucket.addFeatures(options, this.tileID.canonical, imageAtlas.patternPositions, dashPositions);
-            }
+            if (!bucket.hasDependencies) continue;
+
+            recalculateLayers(bucket.layers, this.zoom, availableImages);
+            bucket.addFeatures({
+                options,
+                canonical: this.tileID.canonical,
+                glyphMap,
+                glyphPositions: glyphAtlas.positions,
+                iconMap,
+                iconPositions: imageAtlas.iconPositions,
+                patternMap,
+                patternPositions: imageAtlas.patternPositions,
+                dashPositions,
+                showCollisionBoxes: this.showCollisionBoxes
+            });
         }
 
-        this.status = 'done';
         return {
             buckets: Object.values(buckets).filter(b => !b.isEmpty()),
             featureIndex,
@@ -206,7 +205,7 @@ export class WorkerTile {
     }
 }
 
-function recalculateLayers(layers: ReadonlyArray<StyleLayer>, zoom: number, availableImages: Array<string>) {
+function recalculateLayers(layers: readonly StyleLayer[], zoom: number, availableImages: string[]) {
     // Layers are shared and may have been used by a WorkerTile with a different zoom.
     const parameters = new EvaluationParameters(zoom);
     for (const layer of layers) {

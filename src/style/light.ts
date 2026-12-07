@@ -1,68 +1,12 @@
-import {interpolates, type Color, latest as styleSpec} from '@maplibre/maplibre-gl-style-spec';
+import {Evented} from '../util/evented.ts';
+import {validateStyle, validateAndEmit, type Validator} from './validate_style.ts';
+import {getProperties, type LightProps, type LightPropsPossiblyEvaluated} from './light_properties.g.ts';
+import {Transitionable, type Transitioning, type PossiblyEvaluated} from './properties.ts';
+import {EvaluationParameters} from './evaluation_parameters.ts';
 
-import {sphericalToCartesian} from '../util/util';
-import {Evented} from '../util/evented';
-import {
-    validateStyle,
-    validateLight,
-    emitValidationErrors
-} from './validate_style';
-
-import type {StylePropertySpecification, LightSpecification} from '@maplibre/maplibre-gl-style-spec';
-import type {EvaluationParameters} from './evaluation_parameters';
-import type {StyleSetterOptions} from '../style/style';
-import {Properties, Transitionable, type Transitioning, type PossiblyEvaluated, DataConstantProperty, TRANSITION_SUFFIX} from './properties';
-
-import type {
-    Property,
-    PropertyValue,
-    TransitionParameters
-} from './properties';
-
-type LightPosition = {
-    x: number;
-    y: number;
-    z: number;
-};
-
-class LightPositionProperty implements Property<[number, number, number], LightPosition> {
-    specification: StylePropertySpecification;
-
-    constructor() {
-        this.specification = styleSpec.light.position as StylePropertySpecification;
-    }
-
-    possiblyEvaluate(
-        value: PropertyValue<[number, number, number], LightPosition>,
-        parameters: EvaluationParameters
-    ): LightPosition {
-        return sphericalToCartesian(value.expression.evaluate(parameters));
-    }
-
-    interpolate(a: LightPosition, b: LightPosition, t: number): LightPosition {
-        return {
-            x: interpolates.number(a.x, b.x, t),
-            y: interpolates.number(a.y, b.y, t),
-            z: interpolates.number(a.z, b.z, t),
-        };
-    }
-}
-
-type LightProps = {
-    'anchor': DataConstantProperty<'map' | 'viewport'>;
-    'position': LightPositionProperty;
-    'color': DataConstantProperty<Color>;
-    'intensity': DataConstantProperty<number>;
-};
-
-type LightPropsPossiblyEvaluated = {
-    'anchor': 'map' | 'viewport';
-    'position': LightPosition;
-    'color': Color;
-    'intensity': number;
-};
-
-let lightProperties: Properties<LightProps>;
+import type {LightSpecification} from '@maplibre/maplibre-gl-style-spec';
+import type {StyleSetterOptions} from '../style/style.ts';
+import type {TransitionParameters} from './properties.ts';
 
 /*
  * Represents the light used to light extruded features.
@@ -72,62 +16,58 @@ export class Light extends Evented {
     _transitioning: Transitioning<LightProps>;
     properties: PossiblyEvaluated<LightProps, LightPropsPossiblyEvaluated>;
 
-    constructor(lightOptions?: LightSpecification) {
+    constructor(lightOptions: LightSpecification, globalState: Record<string, any>) {
         super();
-        lightProperties = lightProperties || new Properties({
-            'anchor': new DataConstantProperty(styleSpec.light.anchor as StylePropertySpecification),
-            'position': new LightPositionProperty(),
-            'color': new DataConstantProperty(styleSpec.light.color as StylePropertySpecification),
-            'intensity': new DataConstantProperty(styleSpec.light.intensity as StylePropertySpecification),
-        });
-        this._transitionable = new Transitionable(lightProperties, undefined);
+        this._transitionable = new Transitionable(getProperties(), 'light', globalState);
         this.setLight(lightOptions);
         this._transitioning = this._transitionable.untransitioned();
+        this.recalculate(new EvaluationParameters(0));
     }
 
     getLight(): LightSpecification {
         return this._transitionable.serialize();
     }
 
-    setLight(light?: LightSpecification, options: StyleSetterOptions = {}) {
-        if (this._validate(validateLight, light, options)) {
-            return;
-        }
-
-        for (const name in light) {
-            const value = light[name];
-            if (name.endsWith(TRANSITION_SUFFIX)) {
-                this._transitionable.setTransition(name.slice(0, -TRANSITION_SUFFIX.length) as keyof LightProps, value);
-            } else {
-                this._transitionable.setValue(name as keyof LightProps, value);
-            }
-        }
+    /** The light's values for drawing, as evaluated last. */
+    getEvaluated(): LightPropsPossiblyEvaluated {
+        return {
+            anchor: this.properties.get('anchor'),
+            position: this.properties.get('position'),
+            color: this.properties.get('color'),
+            intensity: this.properties.get('intensity'),
+        };
     }
 
-    updateTransitions(parameters: TransitionParameters) {
-        this._transitioning = this._transitionable.transitioned(parameters, this._transitioning);
-    }
-
-    hasTransition() {
-        return this._transitioning.hasTransition();
-    }
-
-    recalculate(parameters: EvaluationParameters) {
-        this.properties = this._transitioning.possiblyEvaluate(parameters);
-    }
-
-    _validate(validate: Function, value: unknown, options?: {
-        validate?: boolean;
-    }) {
-        if (options && options.validate === false) {
+    /**
+     * Validates and applies the light. Returns false, after firing `error`, when
+     * the value was rejected and nothing changed.
+     */
+    setLight(light: LightSpecification, options: StyleSetterOptions = {}): boolean {
+        if (this._validate(validateStyle.light, light, options)) {
             return false;
         }
 
-        return emitValidationErrors(this, validate.call(validateStyle, {
-            value,
-            // Workaround for https://github.com/mapbox/mapbox-gl-js/issues/2407
-            style: {glyphs: true, sprite: true},
-            styleSpec
-        }));
+        this._transitionable.setValues(light);
+        return true;
+    }
+
+    updateTransitions(parameters: TransitionParameters): void {
+        this._transitioning = this._transitionable.transitioned(parameters, this._transitioning);
+    }
+
+    hasTransition(): boolean {
+        return this._transitioning.hasTransition();
+    }
+
+    applyGlobalStateChange(refs: string[], priorGlobalState: Record<string, any>, parameters: TransitionParameters): void {
+        this._transitioning = this._transitionable.applyGlobalStateChange(refs, priorGlobalState, this._transitioning, parameters);
+    }
+
+    recalculate(parameters: EvaluationParameters): void {
+        this.properties = this._transitioning.possiblyEvaluate(parameters);
+    }
+
+    _validate(validate: Validator, value: unknown, options?: StyleSetterOptions): boolean {
+        return validateAndEmit(this, validate, {value}, options);
     }
 }

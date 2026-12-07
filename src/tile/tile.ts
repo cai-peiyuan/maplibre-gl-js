@@ -1,39 +1,42 @@
-import {uniqueId, parseCacheControl} from '../util/util';
-import {deserialize as deserializeBucket} from '../data/bucket';
-import {GEOJSON_TILE_LAYER_NAME, type FeatureIndex, type QueryResults} from '../data/feature_index';
-import {GeoJSONFeature} from '../util/vectortile_to_geojson';
+import {uniqueId, parseCacheControl} from '../util/util.ts';
+import {deserialize as deserializeBucket} from '../data/bucket.ts';
+import {GEOJSON_TILE_LAYER_NAME, type FeatureIndex, type QueryResults} from '../data/feature_index.ts';
+import {GeoJSONFeature} from '../util/vectortile_to_geojson.ts';
 import {featureFilter} from '@maplibre/maplibre-gl-style-spec';
-import {SymbolBucket} from '../data/bucket/symbol_bucket';
-import {CollisionBoxArray} from '../data/array_types.g';
-import {Texture} from '../render/texture';
-import {now} from '../util/time_control';
-import {toEvaluationFeature} from '../data/evaluation_feature';
-import {EvaluationParameters} from '../style/evaluation_parameters';
-import {rtlMainThreadPluginFactory} from '../source/rtl_text_plugin_main_thread';
+import {SymbolBucket} from '../data/bucket/symbol_bucket.ts';
+import {CollisionBoxArray} from '../data/array_types.g.ts';
+import {Texture} from '../webgl/texture.ts';
+import {now} from '../util/time_control.ts';
+import {toEvaluationFeature} from '../data/evaluation_feature.ts';
+import {EvaluationParameters} from '../style/evaluation_parameters.ts';
+import {rtlMainThreadPluginFactory} from '../source/rtl_text_plugin_main_thread.ts';
+
+import type {SourceFeatureState} from '../source/source_state.ts';
+import type {Bucket} from '../data/bucket.ts';
+import type {StyleLayer} from '../style/style_layer.ts';
+import type {TileEncoding, WorkerTileResult} from '../source/worker_source.ts';
+import type {Actor} from '../util/actor.ts';
+import type {DEMData} from '../data/dem_data.ts';
+import type {AlphaImage} from '../util/image.ts';
+import type {ImageAtlas} from '../render/image_atlas.ts';
+import type {ImageManager} from '../render/image_manager.ts';
+import type {Context} from '../webgl/context.ts';
+import type {OverscaledTileID} from './tile_id.ts';
+import type {Framebuffer} from '../webgl/framebuffer.ts';
+import type {LayerFeatureStates} from '../source/source_state.ts';
+import type Point from '@mapbox/point-geometry';
+import type {mat4} from 'gl-matrix';
+import type {ExpiryData} from '../util/ajax.ts';
+import type {QueryRenderedFeaturesOptionsStrict, QuerySourceFeatureOptionsStrict} from '../source/query_features.ts';
+import type {DashEntry} from '../render/line_atlas.ts';
+import type {VectorTileLayerLike} from '@maplibre/vt-pbf';
+import type {Painter, RTTObject} from '../render/painter.ts';
+import type {Style} from '../style/style.ts';
+import type {ProjectedCamera} from '../camera/projected_camera.ts';
+import type {GetElevation, WorldCoordinateHelper} from '../geo/world_types.ts';
 
 const CLOCK_SKEW_RETRY_TIMEOUT = 30000;
 
-import type {SourceFeatureState} from '../source/source_state';
-import type {Bucket} from '../data/bucket';
-import type {StyleLayer} from '../style/style_layer';
-import type {WorkerTileResult} from '../source/worker_source';
-import type {Actor} from '../util/actor';
-import type {DEMData} from '../data/dem_data';
-import type {AlphaImage} from '../util/image';
-import type {ImageAtlas} from '../render/image_atlas';
-import type {ImageManager} from '../render/image_manager';
-import type {Context} from '../gl/context';
-import type {OverscaledTileID} from './tile_id';
-import type {Framebuffer} from '../gl/framebuffer';
-import type {IReadonlyTransform} from '../geo/transform_interface';
-import type {LayerFeatureStates} from '../source/source_state';
-import type Point from '@mapbox/point-geometry';
-import type {mat4} from 'gl-matrix';
-import type {ExpiryData} from '../util/ajax';
-import type {QueryRenderedFeaturesOptionsStrict, QuerySourceFeatureOptionsStrict} from '../source/query_features';
-import type {DashEntry} from '../render/line_atlas';
-import type {VectorTileLayerLike} from '@maplibre/vt-pbf';
-import type {Painter} from '../render/painter';
 /**
  * The tile's state, can be:
  *
@@ -73,7 +76,7 @@ export class Tile {
     buckets: {[_: string]: Bucket};
     latestFeatureIndex: FeatureIndex | null;
     latestRawTileData: ArrayBuffer;
-    latestEncoding: string;
+    latestEncoding: TileEncoding;
     imageAtlas: ImageAtlas;
     imageAtlasTexture: Texture;
     dashPositions: {[_: string]: DashEntry};
@@ -103,21 +106,34 @@ export class Tile {
     aborted: boolean;
     needsHillshadePrepare: boolean;
     needsTerrainPrepare: boolean;
+    needsColorReliefPrepare: boolean;
     abortController: AbortController;
     texture: any;
     fbo: Framebuffer;
     demTexture: Texture;
     refreshedUponExpiration: boolean;
     reloadPromise: {resolve: () => void; reject: () => void};
-    resourceTiming: Array<PerformanceResourceTiming>;
+    resourceTiming: PerformanceResourceTiming[];
     queryPadding: number;
 
     symbolFadeHoldUntil: number;
     hasSymbolBuckets: boolean;
     hasRTLText: boolean;
     dependencies: any;
-    rtt: Array<{id: number; stamp: number}>;
-    rttFingerprint: {[sourceId:string]: string};
+    /**
+     * @internal
+     * Caches the result of rendering this 2D tile into a texture so it can be
+     * draped over 3D terrain. Indexed by stack index, where a stack is a
+     * contiguous run of RTT-eligible layers (fill, line, raster, etc.) split
+     * by non-RTT layers like symbols. So `_rttObjects[0]` holds the texture
+     * for layers below the first symbol break, `_rttObjects[1]` for layers
+     * between the first and second symbol breaks, and so on. Each entry
+     * survives across frames until the tile is unloaded or its source data
+     * changes.
+     */
+    rttObjects: Array<RTTObject | undefined>;
+
+    featureStateRevision: number;
 
     /**
      * @param tileID - the tile ID
@@ -134,8 +150,7 @@ export class Tile {
         this.hasSymbolBuckets = false;
         this.hasRTLText = false;
         this.dependencies = {};
-        this.rtt = [];
-        this.rttFingerprint = {};
+        this.rttObjects = [];
 
         // Counts the number of times a response was already expired when
         // received. We're using this to add a delay when making a new request
@@ -144,12 +159,17 @@ export class Tile {
         this.expiredRequestCount = 0;
 
         this.state = 'loading';
+        this.featureStateRevision = -1;
     }
 
+    /**
+     * Incoming and self-fading raster tiles must remain renderable at zero opacity because
+     * drawing advances their opacity. Only transparent departing tiles have finished fading.
+     */
     isRenderable(symbolLayer: boolean): boolean {
         return (
             this.hasData() &&
-            (!this.fadeEndTime || this.fadeOpacity > 0) &&  // raster fading
+            (!this.fadeEndTime || this.fadingDirection !== FadingDirections.Departing || this.fadeOpacity > 0) &&
             (symbolLayer || !this.holdingForSymbolFade())   // symbol fading
         );
     }
@@ -158,7 +178,7 @@ export class Tile {
      * @internal
      * Many-to-one crossfade between a base tile and parent/ancestor tile (when zooming)
      */
-    setCrossFadeLogic({fadingRole, fadingDirection, fadingParentID, fadeEndTime}: CrossFadeArgs) {
+    setCrossFadeLogic({fadingRole, fadingDirection, fadingParentID, fadeEndTime}: CrossFadeArgs): void {
         this.resetFadeLogic();
 
         this.fadingRole = fadingRole;
@@ -170,13 +190,13 @@ export class Tile {
     /**
      * Self fading for edge tiles (when panning map)
      */
-    setSelfFadeLogic(fadeEndTime: number) {
+    setSelfFadeLogic(fadeEndTime: number): void {
         this.resetFadeLogic();
         this.selfFading = true;
         this.fadeEndTime = fadeEndTime;
     }
 
-    resetFadeLogic() {
+    resetFadeLogic(): void {
         this.fadingRole = null;
         this.fadingDirection = null;
         this.fadingParentID = null;
@@ -187,13 +207,55 @@ export class Tile {
         this.fadeOpacity = 1;
     }
 
-    wasRequested() {
+    wasRequested(): boolean {
         return this.state === 'errored' || this.state === 'loaded' || this.state === 'reloading';
     }
 
-    clearTextures(painter: any) {
+    clearTextures(painter: Painter): void {
         if (this.demTexture) painter.saveTileTexture(this.demTexture);
         this.demTexture = null;
+    }
+
+    /**
+     * @internal
+     * Returns the cached RTT object for this stack, or undefined on a cache miss.
+     */
+    getRTT(stack: number): RTTObject | undefined {
+        return this.rttObjects[stack];
+    }
+
+    /**
+     * @internal
+     * Allocates a fresh RTT object from the painter's pool and stores it at the
+     * given stack slot. Callers should check {@link getRTT} first; calling this
+     * over an existing slot leaks the previous object.
+     */
+    acquireRTT(painter: Painter, stack: number, size: number): RTTObject {
+        return this.rttObjects[stack] = painter.acquireRTT(size);
+    }
+
+    /**
+     * @internal
+     * Returns all cached RTT slots to the painter's pool.
+     */
+    releaseRTT(painter: Painter): void {
+        if (this.rttObjects.length === 0) return;
+        for (const obj of this.rttObjects) {
+            // Release RTT only if defined (undefined for holes in sparse array)
+            if (obj) painter.releaseRTT(obj);
+        }
+        this.rttObjects.length = 0;
+    }
+
+    /**
+     * @internal
+     * Returns the cached RTT slot of the stack to the painter's pool.
+     */
+    releaseRTTStack(painter: Painter, stack: number): void {
+        const obj = this.rttObjects[stack];
+        if (!obj) return;
+        painter.releaseRTT(obj);
+        this.rttObjects[stack] = undefined;
     }
 
     /**
@@ -202,10 +264,10 @@ export class Tile {
      * to true. If the data is null, like in the case of an empty
      * GeoJSON tile, no-op but still set loaded to true.
      * @param data - The data from the worker
-     * @param painter - the painter
+     * @param style - the style the tile's layers belong to
      * @param justReloaded - `true` to just reload
      */
-    loadVectorData(data: WorkerTileResult, painter: Painter, justReloaded?: boolean | null) {
+    loadVectorData(data: WorkerTileResult, style: Style, justReloaded?: boolean | null): void {
         if (data?.etagUnmodified === true) {
             this.state = 'loaded';
             return;
@@ -229,6 +291,7 @@ export class Tile {
                 // Only vector tiles have rawTileData, and they won't update it for
                 // 'reloadTile'
                 this.latestRawTileData = data.rawTileData;
+                this.latestEncoding = data.encoding;
                 this.latestFeatureIndex.rawTileData = data.rawTileData;
                 this.latestFeatureIndex.encoding = data.encoding;
             } else if (this.latestRawTileData) {
@@ -239,7 +302,7 @@ export class Tile {
             }
         }
         this.collisionBoxArray = data.collisionBoxArray;
-        this.buckets = deserializeBucket(data.buckets, painter?.style);
+        this.buckets = deserializeBucket(data.buckets, style);
 
         this.hasSymbolBuckets = false;
         for (const id in this.buckets) {
@@ -271,7 +334,7 @@ export class Tile {
         this.queryPadding = 0;
         for (const id in this.buckets) {
             const bucket = this.buckets[id];
-            this.queryPadding = Math.max(this.queryPadding, painter.style.getLayer(id).queryRadius(bucket));
+            this.queryPadding = Math.max(this.queryPadding, style.getLayer(id).queryRadius(bucket));
         }
 
         if (data.imageAtlas) {
@@ -286,7 +349,7 @@ export class Tile {
     /**
      * Release any data or WebGL resources referenced by this tile.
      */
-    unloadVectorData() {
+    unloadVectorData(): void {
         for (const id in this.buckets) {
             this.buckets[id].destroy();
         }
@@ -296,27 +359,21 @@ export class Tile {
             this.imageAtlasTexture.destroy();
         }
 
-        if (this.imageAtlas) {
-            this.imageAtlas = null;
-        }
-
         if (this.glyphAtlasTexture) {
             this.glyphAtlasTexture.destroy();
         }
 
-        if (this.dashPositions) {
-            this.dashPositions = null;
-        }
-
+        this.imageAtlas = null;
+        this.dashPositions = null;
         this.latestFeatureIndex = null;
         this.state = 'unloaded';
     }
 
-    getBucket(layer: StyleLayer) {
+    getBucket(layer: StyleLayer): Bucket {
         return this.buckets[layer.id];
     }
 
-    upload(context: Context) {
+    upload(context: Context): void {
         for (const id in this.buckets) {
             const bucket = this.buckets[id];
             if (bucket.uploadPending()) {
@@ -336,7 +393,7 @@ export class Tile {
         }
     }
 
-    prepare(imageManager: ImageManager) {
+    prepare(imageManager: ImageManager): void {
         if (this.imageAtlas) {
             this.imageAtlas.patchUpdatedImages(imageManager, this.imageAtlasTexture);
         }
@@ -348,16 +405,16 @@ export class Tile {
         layers: {[_: string]: StyleLayer},
         serializedLayers: {[_: string]: any},
         sourceFeatureState: SourceFeatureState,
-        queryGeometry: Array<Point>,
-        cameraQueryGeometry: Array<Point>,
+        queryGeometry: Point[],
+        cameraQueryGeometry: Point[],
         scale: number,
         params: Pick<QueryRenderedFeaturesOptionsStrict, 'filter' | 'layers' | 'availableImages'> | undefined,
-        transform: IReadonlyTransform,
+        projectedCamera: ProjectedCamera,
+        worldCoordinateHelper: WorldCoordinateHelper,
         maxPitchScaleFactor: number,
-        pixelPosMatrix: mat4,
-        getElevation: undefined | ((x: number, y: number) => number)
+        getElevation: GetElevation | undefined
     ): QueryResults {
-        if (!this.latestFeatureIndex || !this.latestFeatureIndex.rawTileData)
+        if (!this.latestFeatureIndex?.rawTileData)
             return {};
 
         return this.latestFeatureIndex.query({
@@ -365,53 +422,54 @@ export class Tile {
             cameraQueryGeometry,
             scale,
             tileSize: this.tileSize,
-            pixelPosMatrix,
-            transform,
+            projectedCamera,
+            worldCoordinateHelper,
             params,
             queryPadding: this.queryPadding * maxPitchScaleFactor,
             getElevation
         }, layers, serializedLayers, sourceFeatureState);
     }
 
-    querySourceFeatures(result: Array<GeoJSONFeature>, params?: QuerySourceFeatureOptionsStrict) {
+    querySourceFeatures(result: GeoJSONFeature[], params: QuerySourceFeatureOptionsStrict): void {
         const featureIndex = this.latestFeatureIndex;
-        if (!featureIndex || !featureIndex.rawTileData) return;
+        if (!featureIndex?.rawTileData) return;
 
         const vtLayers = featureIndex.loadVTLayers();
 
-        const sourceLayer = params && params.sourceLayer ? params.sourceLayer : '';
+        const sourceLayer = params.sourceLayer ? params.sourceLayer : '';
         const layer = vtLayers[GEOJSON_TILE_LAYER_NAME] || vtLayers[sourceLayer];
 
         if (!layer) return;
 
-        const filter = featureFilter(params?.filter, params?.globalState);
+        const filter = featureFilter(params.filter, `querySourceFeatures[${sourceLayer}].filter`, params.globalState);
         const {z, x, y} = this.tileID.canonical;
         const coord = {z, x, y};
 
         for (let i = 0; i < layer.length; i++) {
             const feature = layer.feature(i);
+            const id = featureIndex.getId(feature, sourceLayer);
+            featureIndex.setPromotedId(feature, layer.name, id);
             if (filter.needGeometry) {
                 const evaluationFeature = toEvaluationFeature(feature, true);
                 if (!filter.filter(new EvaluationParameters(this.tileID.overscaledZ), evaluationFeature, this.tileID.canonical)) continue;
             } else if (!filter.filter(new EvaluationParameters(this.tileID.overscaledZ), feature)) {
                 continue;
             }
-            const id = featureIndex.getId(feature, sourceLayer);
-            const geojsonFeature = new GeoJSONFeature(feature, z, x, y, id);
+            const geojsonFeature = new GeoJSONFeature(feature, z, x, y, id, params.worldCoordinateHelper);
             (geojsonFeature as any).tile = coord;
             result.push(geojsonFeature);
         }
     }
 
-    hasData() {
+    hasData(): boolean {
         return this.state === 'loaded' || this.state === 'reloading' || this.state === 'expired';
     }
 
-    patternsLoaded() {
+    patternsLoaded(): boolean {
         return this.imageAtlas && !!Object.keys(this.imageAtlas.patternPositions).length;
     }
 
-    setExpiryData(data: ExpiryData) {
+    setExpiryData(data: ExpiryData): void {
         const prior = this.expirationTime;
 
         if (data.cacheControl) {
@@ -460,7 +518,7 @@ export class Tile {
         }
     }
 
-    getExpiryTimeout() {
+    getExpiryTimeout(): number {
         if (this.expirationTime) {
             if (this.expiredRequestCount) {
                 return 1000 * (1 << Math.min(this.expiredRequestCount - 1, 31));
@@ -471,27 +529,32 @@ export class Tile {
         }
     }
 
-    setFeatureState(states: LayerFeatureStates, painter: any) {
-        if (!this.latestFeatureIndex ||
-            !this.latestFeatureIndex.rawTileData ||
+    setFeatureState(states: LayerFeatureStates, style: Style, revision: number): void {
+        if (!this.latestFeatureIndex?.rawTileData ||
             Object.keys(states).length === 0) {
             return;
         }
 
+        // Skip bucket updates if we already processed this revision
+        if (this.featureStateRevision === revision) {
+            return;
+        }
+        this.featureStateRevision = revision;
+
         const vtLayers = this.latestFeatureIndex.loadVTLayers();
 
         for (const id in this.buckets) {
-            if (!painter.style.hasLayer(id)) continue;
+            if (!style.hasLayer(id)) continue;
 
             const bucket = this.buckets[id];
             // Buckets are grouped by common source-layer
             const sourceLayerId = bucket.layers[0]['sourceLayer'] || GEOJSON_TILE_LAYER_NAME;
             const sourceLayer = vtLayers[sourceLayerId];
             const sourceLayerStates = states[sourceLayerId];
-            if (!sourceLayer || !sourceLayerStates || Object.keys(sourceLayerStates).length === 0) continue;
+            if (!sourceLayer || !sourceLayerStates || sourceLayerStates.length === 0) continue;
 
-            bucket.update(sourceLayerStates, sourceLayer, this.imageAtlas && this.imageAtlas.patternPositions || {}, this.dashPositions || {});
-            const layer = painter && painter.style && painter.style.getLayer(id);
+            bucket.update(sourceLayerStates, sourceLayer, this.imageAtlas?.patternPositions || {}, this.dashPositions || {});
+            const layer = style.getLayer(id);
             if (layer) {
                 this.queryPadding = Math.max(this.queryPadding, layer.queryRadius(bucket));
             }
@@ -506,15 +569,15 @@ export class Tile {
         return !this.symbolFadeHoldUntil || this.symbolFadeHoldUntil < now();
     }
 
-    clearSymbolFadeHold() {
+    clearSymbolFadeHold(): void {
         this.symbolFadeHoldUntil = undefined;
     }
 
-    setSymbolHoldDuration(duration: number) {
+    setSymbolHoldDuration(duration: number): void {
         this.symbolFadeHoldUntil = now() + duration;
     }
 
-    setDependencies(namespace: string, dependencies: Array<string>) {
+    setDependencies(namespace: string, dependencies: string[]): void {
         const index = {};
         for (const dep of dependencies) {
             index[dep] = true;
@@ -522,7 +585,7 @@ export class Tile {
         this.dependencies[namespace] = index;
     }
 
-    hasDependency(namespaces: Array<string>, keys: Array<string>) {
+    hasDependency(namespaces: string[], keys: string[]): boolean {
         for (const namespace of namespaces) {
             const dependencies = this.dependencies[namespace];
             if (dependencies) {

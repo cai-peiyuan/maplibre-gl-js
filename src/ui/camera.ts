@@ -1,92 +1,76 @@
-import {extend, wrap, defaultEasing, pick, scaleZoom, evaluateZoomSnap} from '../util/util';
-import {interpolates} from '@maplibre/maplibre-gl-style-spec';
-import {browser} from '../util/browser';
-import {now} from '../util/time_control';
-import {LngLat} from '../geo/lng_lat';
-import {LngLatBounds} from '../geo/lng_lat_bounds';
 import Point from '@mapbox/point-geometry';
-import {Event, Evented} from '../util/evented';
-import {MercatorCoordinate} from '../geo/mercator_coordinate';
+import {vec3} from 'gl-matrix';
+import {wrap, defaultEasing, evaluateZoomSnap, scaleZoom, zoomScale} from '../util/util.ts';
+import {interpolates} from '@maplibre/maplibre-gl-style-spec';
+import {browser} from '../util/browser.ts';
+import {LngLat, earthRadius} from '../geo/lng_lat.ts';
+import {LngLatBounds} from '../geo/lng_lat_bounds.ts';
+import {Evented} from '../util/evented.ts';
+import {MapMovementEvent} from './events.ts';
+import {angularCoordinatesToSurfaceVector} from '../geo/projection/globe_utils.ts';
+import {createCameraViewState, getBearing, getCenterPoint, getFov, getPitch, getRoll, isPaddingEqual} from '../store/camera_view_state.ts';
+import {createCameraContext, usesGlobeControls} from '../camera/camera_context.ts';
+import {mercatorWorldCoordinateHelper} from '../geo/mercator_coordinate.ts';
+import {getCameraMath} from '../camera/camera_math_factory.ts';
+import {projectCamera, getCameraMetrics} from '../camera/project_camera.ts';
+import {isGlobeRendering} from '../camera/projected_camera.ts';
+import {calculateCenterFromCameraLngLatAlt, constrainState, interpolatePadding, setBearing, setCenter, setElevation, setFov, setMaxPitch, setMaxZoom, setMinElevationForCurrentTile, setMinPitch, setMinZoom, setPadding, setPitch, setRenderWorldCopies, setRoll, setZoom} from '../camera/camera_updates.ts';
+import {getCameraMotions} from '../camera/camera_motions_factory.ts';
+import {getCameraSolver} from '../camera/camera_solver_factory.ts';
+import {createHeldCenterElevation, getHeldCenterElevationLift, getTerrainHeightAboveCamera, noteTerrainBelowMaxZoomForCenter, takeDrawnElevation} from '../camera/camera_terrain_utils.ts';
+import {adjustCamera, applyAction, combineActions, constrainView, createCameraState, endMovement, resizeView, setView, setViewElevation, setCenterElevationRule, setProjection, setProjectionTransition, startMovement, terrainChanged} from '../store/camera_state.ts';
+import {CameraMovementScheduler} from './camera_movement_scheduler.ts';
+import {subscribeToSlice, type MapStore} from '../store/map_state.ts';
 
-import type {Terrain} from '../render/terrain';
-import type {ITransform} from '../geo/transform_interface';
-import type {LngLatLike} from '../geo/lng_lat';
-import type {LngLatBoundsLike} from '../geo/lng_lat_bounds';
-import type {TaskID} from '../util/task_queue';
-import type {PaddingOptions} from '../geo/edge_insets';
-import type {HandlerManager} from './handler_manager';
-import type {ICameraHelper} from '../geo/projection/camera_helper';
+import type {MapEventType} from './events.ts';
+import type {Terrain} from '../render/terrain.ts';
+import type {CameraForBoundsOptions, CameraOptions, PointLike, TransformConstrainFunction} from '../camera/camera_types.ts';
+import type {CameraViewState} from '../store/camera_view_state.ts';
+import type {CameraMetrics, ProjectedCamera} from '../camera/projected_camera.ts';
+import type {CameraContext, CameraProjectionKind} from '../camera/camera_context.ts';
+import type {LngLatLike} from '../geo/lng_lat.ts';
+import type {LngLatBoundsLike} from '../geo/lng_lat_bounds.ts';
+import type {PaddingOptions} from '../geo/edge_insets.ts';
+import type {MapControlsDeltas} from '../camera/camera_motions.ts';
+import type {CenterElevationRule, ElevationHolder} from '../camera/camera_terrain_utils.ts';
+import type {CameraAction, CameraAdjustment, CameraMotionState, CameraState} from '../store/camera_state.ts';
+import type {RenderLoop} from './camera_movement_scheduler.ts';
+import type {WorldCoordinateHelper} from '../geo/world_types.ts';
 
 /**
- * A [Point](https://github.com/mapbox/point-geometry) or an array of two numbers representing `x` and `y` screen coordinates in pixels.
- *
- * @group Geography and Geometry
- *
- * @example
- * ```ts
- * let p1 = new Point(-77, 38); // a PointLike which is a Point
- * let p2 = [-77, 38]; // a PointLike which is an array of two numbers
- * ```
+ * How many times a camera update outside a held gesture raises a camera it found inside the terrain, each time by as far
+ * as the terrain still reaches above it; the new pitch and zoom move the near clipping plane, so the remainder shrinks
+ * with each pass, and three leave it within a few meters of a floor 20 km above the center in the tests.
  */
-export type PointLike = Point | [number, number];
+const MAX_CAMERA_RAISES = 3;
 
 /**
- * Options common to {@link Map.jumpTo}, {@link Map.easeTo}, and {@link Map.flyTo}, controlling the desired location,
- * zoom, bearing, pitch, and roll of the camera. All properties are optional, and when a property is omitted, the current
- * camera value for that property will remain unchanged.
- *
- * @example
- * Set the map's initial perspective with CameraOptions
- * ```ts
- * let map = new Map({
- *   container: 'map',
- *   style: 'https://demotiles.maplibre.org/style.json',
- *   center: [-73.5804, 45.53483],
- *   pitch: 60,
- *   bearing: -60,
- *   zoom: 10
- * });
- * ```
- * @see [Set pitch and bearing](https://maplibre.org/maplibre-gl-js/docs/examples/set-pitch-and-bearing/)
- * @see [Jump to a series of locations](https://maplibre.org/maplibre-gl-js/docs/examples/jump-to-a-series-of-locations/)
- * @see [Fly to a location](https://maplibre.org/maplibre-gl-js/docs/examples/fly-to-a-location/)
- * @see [Display buildings in 3D](https://maplibre.org/maplibre-gl-js/docs/examples/display-buildings-in-3d/)
+ * How far from the terrain a zoom-in frame's re-solve may leave the held center and still count as moving it onto the
+ * terrain. A re-solve that lands leaves the center within a millimeter; a meter or more means the terrain the center ray
+ * hits and the terrain the DEM reports under the new center disagree, over a rise the scene has not drawn yet or past a
+ * crest the ray slipped over, and the frame keeps the held center instead.
  */
-export type CameraOptions = CenterZoomBearing & {
-    /**
-     * The desired pitch in degrees. The pitch is the angle towards the horizon
-     * measured in degrees with a range between 0 and 60 degrees. For example, pitch: 0 provides the appearance
-     * of looking straight down at the map, while pitch: 60 tilts the user's perspective towards the horizon.
-     * Increasing the pitch value is often used to display 3D objects.
-     */
-    pitch?: number;
-    /**
-     * The desired roll in degrees. The roll is the angle about the camera boresight.
-     */
-    roll?: number;
-    /**
-     * The elevation of the center point in meters above sea level.
-     */
+const MAX_CENTER_OFF_TERRAIN_M = 1;
+
+/** Pixels a rotation pivot keeps below the horizon, closer to which a pixel spans too much ground to hold it. */
+const PIVOT_HORIZON_MARGIN_PX = 16;
+
+/** How many times the zoom is corrected to reach a rotation pivot's distance. Mercator needs two, the globe a few more. */
+const MAX_PIVOT_ZOOM_CORRECTIONS = 5;
+
+/** The share of a rotation pivot's distance within which the camera counts as being at that distance. */
+const PIVOT_DISTANCE_TOLERANCE = 1e-7;
+
+/** The share of a rotation pivot's distance within which the ground under its screen point counts as the pivot, about a tenth of a pixel. */
+const PIVOT_POINT_TOLERANCE = 1e-4;
+
+/** The point a drag turns the camera around, with the screen point and the distance in meters from the camera it keeps. */
+export type RotationPivot = {
+    point: Point;
+    location: LngLat;
+    /** The elevation of a pivot on mercator terrain. Without it the pivot lies on the ground the camera unprojects to. */
     elevation?: number;
-};
-
-/**
- * Holds center, zoom and bearing properties
- */
-export type CenterZoomBearing = {
-    /**
-     * The desired center.
-     */
-    center?: LngLatLike;
-    /**
-     * The desired mercator zoom level.
-     */
-    zoom?: number;
-    /**
-     * The desired bearing in degrees. The bearing is the compass direction that
-     * is "up". For example, `bearing: 90` orients the map so that east is up.
-     */
-    bearing?: number;
+    distance: number;
 };
 
 /**
@@ -99,23 +83,14 @@ export type JumpToOptions = CameraOptions & {
     padding?: PaddingOptions;
 };
 
-/**
- * A options object for the {@link Map.cameraForBounds} method
- */
-export type CameraForBoundsOptions = CameraOptions & {
-    /**
-     * The amount of padding in pixels to add to the given bounds.
-     */
-    padding?: number | PaddingOptions;
-    /**
-     * The center of the given bounds relative to the map's center, measured in pixels.
-     * @defaultValue [0, 0]
-     */
-    offset?: PointLike;
-    /**
-     * The maximum zoom level to allow when the camera would transition to the specified bounds.
-     */
-    maxZoom?: number;
+/** Options for calculating an anchored camera. */
+export type AnchoredCameraOptions = {
+    /** Geographic location to anchor. */
+    anchorLocation: LngLatLike;
+    /** Screen position for the anchor. */
+    anchorScreenPoint: PointLike;
+    /** Desired zoom level. */
+    zoom?: number;
 };
 
 /**
@@ -134,8 +109,10 @@ export type FlyToOptions = AnimationOptions & CameraOptions & {
      */
     curve?: number;
     /**
-     * The zero-based zoom level at the peak of the flight path. If
-     * `options.curve` is specified, this option is ignored.
+     * The minimum zoom level that the flight arc may reach. The animation will
+     * not zoom out beyond this level. If the natural flight arc stays within
+     * this boundary, the arc is unchanged. This acts as a ceiling on zoom-out
+     * even when `options.curve` is also specified.
      */
     minZoom?: number;
     /**
@@ -166,13 +143,34 @@ export type FlyToOptions = AnimationOptions & CameraOptions & {
  * The {@link Map.easeTo} options object
  */
 export type EaseToOptions = AnimationOptions & CameraOptions & {
+    /**
+     * @deprecated Has no effect, and will be removed in the next major version.
+     */
     delayEndEvents?: number;
+    /**
+     * Dimensions in pixels applied on each side of the viewport for shifting the vanishing point, which the transition
+     * animates to. The map keeps this padding once the transition ends.
+     */
     padding?: number | PaddingOptions;
     /**
      * If `zoom` is specified, `around` determines the point around which the zoom is centered.
      */
     around?: LngLatLike;
+    /**
+     * @internal
+     * An animation started with the `easeId` of the one running continues its movement instead of interrupting it, so
+     * that no end and start events fire between the two, as for a key the keyboard handler sees held down.
+     * @deprecated Set by MapLibre's own handlers and not meant for applications; it will be removed from this type in
+     * the next major version.
+     */
     easeId?: string;
+    /**
+     * @internal
+     * Whether the animation continues a movement whose `movestart` someone else fired, such as the gesture whose
+     * inertia it is.
+     * @deprecated Set by MapLibre's own handlers and not meant for applications; it will be removed from this type in
+     * the next major version.
+     */
     noMoveStart?: boolean;
 };
 
@@ -186,6 +184,12 @@ export type FitBoundsOptions = FlyToOptions & {
      * @defaultValue false
      */
     linear?: boolean;
+    /**
+     * If `true`, `padding` replaces the map's current padding instead of adding to it, and the map transitions to it.
+     * This will become the default in version 7.
+     * @defaultValue false
+     */
+    absolutePadding?: boolean;
     /**
      * The center of the given bounds relative to the map's center, measured in pixels.
      * @defaultValue [0, 0]
@@ -253,60 +257,117 @@ export type CameraUpdateTransformFunction =  (next: {
     elevation?: number;
 };
 
-export abstract class Camera extends Evented {
-    transform: ITransform;
-    cameraHelper: ICameraHelper;
+export type CameraInitOptions = {
+    minZoom: number;
+    maxZoom: number;
+    minPitch: number;
+    maxPitch: number;
+    bearingSnap: number;
+    zoomSnap: number;
+    renderWorldCopies: boolean;
+    centerClampedToGround: boolean;
     terrain: Terrain;
-    handlers: HandlerManager;
+    transformConstrain: TransformConstrainFunction;
+    /** The map's render loop, on which the camera runs each frame of an animation. */
+    renderLoop: RenderLoop;
+    transformCameraUpdate: CameraUpdateTransformFunction | null;
+    /** The map's store, in whose `camera` field the camera keeps its state, see {@link MapState}. */
+    store: MapStore;
+};
 
-    _moving: boolean;
-    _zooming: boolean;
-    _rotating: boolean;
-    _pitching: boolean;
-    _rolling: boolean;
-    _padding: boolean;
+/** What {@link Camera.renderedState} was last derived from, and the camera it derived. */
+type RenderedFrom = {
+    view: CameraViewState;
+    motion: CameraMotionState;
+    terrainRevision: number;
+    centerElevation: CenterElevationRule;
+    context: CameraContext;
+    terrain: Terrain;
+    centerClampedToGround: boolean;
+    rendered: CameraViewState;
+};
+
+export class Camera extends Evented<MapEventType> {
+    /** The lng/lat to world coordinate mapping of the projection the style moved the camera onto, see {@link Camera.migrateProjection}. */
+    private _worldCoordinateHelper: WorldCoordinateHelper;
+    /** The function the map was given to constrain the camera with instead of the projection's own, or null. */
+    private _constrainOverride: TransformConstrainFunction | null;
+    /**
+     * The last context {@link Camera.context} built. It is kept while nothing it is built from changes, so that what
+     * is derived from it, see {@link Camera.renderedState}, is not derived again.
+     */
+    private _context: CameraContext | null = null;
+
+    /** The last camera {@link Camera.renderedState} derived and what it derived it from. */
+    private _renderedFrom: RenderedFrom | null = null;
+
+    /**
+     * @internal
+     * The camera the map is drawn with, derived from the camera's state and the terrain, see
+     * {@link Camera._renderedFromProposal}. It is derived again only when something it is derived from changes.
+     */
+    get renderedState(): CameraViewState {
+        const {view, motion, terrainRevision, centerElevation} = this._state;
+        const context = this.context;
+        const terrain = this.terrain;
+        const centerClampedToGround = this._centerClampedToGround;
+        const from = this._renderedFrom;
+        if (from?.view !== view || from.motion !== motion || from.terrainRevision !== terrainRevision || from.centerElevation !== centerElevation ||
+            from.context !== context || from.terrain !== terrain || from.centerClampedToGround !== centerClampedToGround) {
+            this._renderedFrom = {view, motion, terrainRevision, centerElevation, context, terrain, centerClampedToGround, rendered: this._renderedFromProposal()};
+        }
+        return this._renderedFrom.rendered;
+    }
+
+    /**
+     * @internal
+     * The camera the map is drawn with and what follows from it, see {@link CameraState.rendered}.
+     */
+    get projectedCamera(): ProjectedCamera { return projectCamera(this.renderedState, this.context); }
+
+    /**
+     * @internal
+     * What the camera is projected and constrained with: its projection and a globe's transition, which its state
+     * holds, see {@link CameraState.projection}, and the world mapping and the constrain it was given.
+     */
+    get context(): CameraContext {
+        const {projection, projectionTransition} = this._state;
+        const context = this._context;
+        if (context?.projection !== projection || context.projectionTransition !== projectionTransition ||
+            context.worldCoordinateHelper !== this._worldCoordinateHelper || context.constrainOverride !== this._constrainOverride) {
+            this._context = createCameraContext({projection, projectionTransition, worldCoordinateHelper: this._worldCoordinateHelper, constrainOverride: this._constrainOverride});
+        }
+        return this._context;
+    }
+
+    /**
+     * @internal
+     * Copy of the map's `terrain` (which the `Map` owns).
+     * The camera reads terrain for elevation handling but does not own it.
+     */
+    terrain: Terrain;
+
+    /** Runs `easeTo`, `flyTo` and `jumpTo` and fires their movement events. */
+    private readonly _scheduler: CameraMovementScheduler;
 
     _bearingSnap: number;
     _zoomSnap: number;
-    _easeStart: number;
-    _easeOptions: {
-        duration?: number;
-        easing?: (_: number) => number;
-    };
-    _easeId: string | void;
-
-    _onEaseFrame: (_: number) => void;
-    _onEaseEnd: (easeId?: string) => void;
-    _easeFrameId: TaskID;
 
     /**
-     * @internal
-     * holds the geographical coordinate of the target
+     * The camera's state, see {@link CameraState}: the camera as API calls and movements set it, the movement under
+     * way, and what else the rendered camera is derived from. Only actions change it, see {@link Camera._onStateChange}
+     * for what follows a change.
      */
-    _elevationCenter: LngLat;
+    private readonly _store: MapStore;
+    /** How many {@link Camera._batch} calls are under way, during which the camera is adjusted once, at the end. */
+    private _batching = 0;
+    /** Whether the camera changed while {@link Camera._batch} held its adjustment back. */
+    private _changedInBatch = false;
     /**
-     * @internal
-     * holds the targ altitude value, = center elevation of the target.
-     * This value may changes during flight, because new terrain-tiles loads during flight.
+     * The elevation of the camera last handed to a movement, see {@link Camera._viewForUpdate}, which tells an
+     * elevation the movement set apart from the one the camera is drawn at.
      */
-    _elevationTarget: number;
-    /**
-     * @internal
-     * holds the start altitude value, = center elevation before animation begins
-     * this value will recalculated during flight in respect of changing _elevationTarget values,
-     * so the linear interpolation between start and target keeps smooth and without jumps.
-     */
-    _elevationStart: number;
-    /**
-     * @internal
-     * Saves the current state of the elevation freeze - this is used during map movement to prevent "rocky" camera movement.
-     */
-    _elevationFreeze: boolean;
-    /**
-     * @internal
-     * Used to track accumulated changes during continuous interaction
-     */
-    _requestedCameraState?: ITransform;
+    private _elevationHandedOut: number;
     /**
      * A callback used to defer camera updates or apply arbitrary constraints.
      * If specified, this Camera instance can be used as a stateless component in React etc.
@@ -322,405 +383,277 @@ export abstract class Camera extends Evented {
      */
     _centerClampedToGround: boolean;
 
-    abstract _requestRenderFrame(a: () => void): TaskID;
-    abstract _cancelRenderFrame(_: TaskID): void;
-
-    constructor(transform: ITransform, cameraHelper: ICameraHelper, options: {
-        bearingSnap: number;
-        zoomSnap: number;
-    }) {
+    constructor(options: CameraInitOptions) {
         super();
-        this._moving = false;
-        this._zooming = false;
-        this.transform = transform;
+        // The camera starts in mercator; the style moves it onto its own projection, see `migrateProjection`.
+        this._worldCoordinateHelper = mercatorWorldCoordinateHelper;
+        this._constrainOverride = options.transformConstrain ?? null;
+        const context = createCameraContext({constrainOverride: this._constrainOverride});
+        let view = createCameraViewState();
+        if (options.minZoom !== undefined) view = setMinZoom(view, context, options.minZoom);
+        if (options.maxZoom !== undefined) view = setMaxZoom(view, context, options.maxZoom);
+        if (options.minPitch !== undefined) view = setMinPitch(view, options.minPitch);
+        if (options.maxPitch !== undefined) view = setMaxPitch(view, options.maxPitch);
+        if (options.renderWorldCopies !== undefined) view = setRenderWorldCopies(view, context.worldCoordinateHelper, options.renderWorldCopies);
+        this._elevationHandedOut = view.elevation;
+        this._store = options.store;
+        this._store.setState({camera: createCameraState(view)});
+        subscribeToSlice(this._store, (state) => state.camera, this._onStateChange);
+        subscribeToSlice(this._store, (state) => state.terrain.demRevision, () => this._applyTerrainChange());
         this._bearingSnap = options.bearingSnap;
         this._zoomSnap = options.zoomSnap;
-        this.cameraHelper = cameraHelper;
+        this.terrain = options.terrain;
+        this._centerClampedToGround = options.centerClampedToGround ?? true;
+        this.transformCameraUpdate = options.transformCameraUpdate ?? null;
+        this._scheduler = new CameraMovementScheduler(options.renderLoop);
+        this._scheduler.setEventedParent(this);
 
         this.on('moveend', () => {
-            delete this._requestedCameraState;
+            if (!this._scheduler.isMoving()) this._dispatch(endMovement(this.renderedState));
+        });
+    }
+
+    /** The camera's state, see {@link CameraState}. */
+    private get _state(): CameraState {
+        return this._store.getState().camera;
+    }
+
+    /**
+     * Changes the camera's state, see {@link CameraAction}, leaving the rest of the map's state as it is;
+     * {@link Camera._onStateChange} hears of the change.
+     */
+    private _dispatch(action: CameraAction): void {
+        this._batch(() => {
+            this._store.setState((state) => {
+                const camera = applyAction(state.camera, action);
+                return camera === state.camera ? state : {camera};
+            });
+        });
+    }
+
+    /**
+     * Lets `transformCameraUpdate` adjust the camera after a change of the camera, the elevation rule or the terrain,
+     * see {@link Camera._adjustMovement}, or once at the end of a {@link Camera._batch}.
+     */
+    private readonly _onStateChange = (state: CameraState, previous: CameraState): void => {
+        if (state.view === previous.view && state.centerElevation === previous.centerElevation && state.terrainRevision === previous.terrainRevision) return;
+        this._changedInBatch = true;
+    };
+
+    /** Runs an update that dispatches several actions, adjusting the camera once at its end if they changed it. */
+    private _batch(update: () => void): void {
+        this._batching++;
+        try {
+            update();
+        } finally {
+            this._batching--;
+        }
+        if (this._batching) return;
+        const changed = this._changedInBatch;
+        this._changedInBatch = false;
+        if (changed) this._adjustMovement();
+    }
+
+    /**
+     * @internal
+     * The camera the handlers asked for, see {@link Camera._viewAsDrawn}, which is a movement's proposal rather than
+     * the camera it draws, so that its frames go on from what they asked for.
+     */
+    get proposedProjectedCamera(): ProjectedCamera {
+        return this._projectState(this._viewAsDrawn());
+    }
+
+    /**
+     * @internal
+     * A camera view state projected in the camera's context, for reading a camera a movement is changing.
+     */
+    _projectState(view: CameraViewState): ProjectedCamera {
+        return projectCamera(view, this.context);
+    }
+
+    /** The values every projection derives from a camera view state. */
+    private _metricsOf(view: CameraViewState): CameraMetrics {
+        return getCameraMetrics(view, this.context.worldCoordinateHelper);
+    }
+
+    /**
+     * @internal
+     * Hands the camera the map's terrain, or null when the map has none, and brings the center elevation up to date
+     * with it, see {@link Camera._applyTerrainChange}. A hold puts the center back at the 0 a new terrain gives it where
+     * that terrain has no DEM data under the center yet, and waits for it.
+     */
+    setTerrain(terrain: Terrain): void {
+        this.terrain = terrain;
+        this._batch(() => {
+            const hold = this._state.centerElevation;
+            if (!terrain || hold.rule !== 'held' || !this.getCenterClampedToGround()) return;
+            const projectedCamera = this.proposedProjectedCamera;
+            if (terrain.getElevationAndDEMStateForLngLat(projectedCamera.center, projectedCamera.tileZoom).demState === 'loaded') return;
+            this._dispatch(combineActions(setViewElevation(0), setCenterElevationRule({...hold, dem: 'awaiting'})));
+        });
+        this._applyTerrainChange();
+    }
+
+    /**
+     * @internal
+     * Moves the camera onto a new projection, at its full transition until the next frame sets it, see
+     * {@link Camera.setProjectionTransition}. The camera's view state is plain data and stays, constrained to the new projection.
+     */
+    migrateProjection(projection: CameraProjectionKind, worldCoordinateHelper: WorldCoordinateHelper): void {
+        this._worldCoordinateHelper = worldCoordinateHelper;
+        this._batch(() => {
+            this._dispatch(setProjection(projection));
+            this._dispatch(constrainView(this.context));
         });
     }
 
     /**
      * @internal
-     * Creates a new specialized transform instance from a projection instance and migrates
-     * to this new transform, carrying over all the properties of the old transform (center, pitch, etc.).
-     * When the style's projection is changed (or first set), this function should be called.
+     * Sets the function that constrains the camera instead of the projection's own, and constrains the camera with
+     * it, see {@link Camera.applyStateChange}.
      */
-    migrateProjection(newTransform: ITransform, newCameraHelper: ICameraHelper) {
-        newTransform.apply(this.transform, true);
-        this.transform = newTransform;
-        this.cameraHelper = newCameraHelper;
+    setConstrainOverride(constrain: TransformConstrainFunction | null): void {
+        if (this._constrainOverride === constrain) return;
+        this._constrainOverride = constrain;
+        this.applyStateChange(constrainState);
     }
 
     /**
-     * Returns the map's geographical centerpoint.
-     *
-     * @returns The map's geographical centerpoint.
-     * @example
-     * Return a LngLat object such as `{lng: 0, lat: 0}`
-     * ```ts
-     * let center = map.getCenter();
-     * // access longitude and latitude values directly
-     * let {lng, lat} = map.getCenter();
-     * ```
+     * @internal
+     * Resizes the camera to the map's size.
      */
-    getCenter(): LngLat { return new LngLat(this.transform.center.lng, this.transform.center.lat); }
+    resize(width: number, height: number, constrain: boolean): void {
+        this._dispatch(resizeView(this.context, width, height, constrain));
+    }
 
     /**
-     * Sets the map's geographical centerpoint. Equivalent to `jumpTo({center: center})`.
-     *
-     * Triggers the following events: `movestart` and `moveend`.
-     *
-     * @param center - The centerpoint to set.
-     * @param eventData - Additional properties to be added to event objects of events triggered by this method.
-     * @example
-     * ```ts
-     * map.setCenter([-74, 38]);
-     * ```
+     * @internal
+     * Sets how far a globe is between its projections, see {@link CameraState.projectionTransition}.
+     * @param transition - how far the style's projection is between mercator, at 0, and globe, at 1
      */
-    setCenter(center: LngLatLike, eventData?: any) {
+    setProjectionTransition(transition: number): void {
+        this._dispatch(setProjectionTransition(transition));
+    }
+
+    getCenter(): LngLat { return new LngLat(this.renderedState.center.lng, this.renderedState.center.lat); }
+
+    /** Returns the location drawn at a point on the screen, on the terrain's surface when the map has terrain. */
+    unproject(point: PointLike): LngLat {
+        const projectedCamera = this.projectedCamera;
+        return getCameraMath(projectedCamera).screenPointToLocation(projectedCamera, this.context.worldCoordinateHelper, Point.convert(point), this.terrain);
+    }
+
+    setCenter(center: LngLatLike, eventData?: Record<string, unknown>): this {
         return this.jumpTo({center}, eventData);
     }
 
-    /**
-     * Returns the elevation of the map's center point.
-     *
-     * @returns The elevation of the map's center point, in meters above sea level.
-     */
-    getCenterElevation(): number { return this.transform.elevation; }
+    getCenterElevation(): number { return this.renderedState.elevation; }
 
-    /**
-     * Sets the elevation of the map's center point, in meters above sea level. Equivalent to `jumpTo({elevation: elevation})`.
-     *
-     * Triggers the following events: `movestart` and `moveend`.
-     *
-     * @param elevation - The elevation to set, in meters above sea level.
-     * @param eventData - Additional properties to be added to event objects of events triggered by this method.
-     */
     setCenterElevation(elevation: number, eventData?: any): this {
         this.jumpTo({elevation}, eventData);
         return this;
     }
 
-    /**
-     * Returns the value of `centerClampedToGround`.
-     *
-     * If true, the elevation of the center point will automatically be set to the terrain elevation
-     * (or zero if terrain is not enabled). If false, the elevation of the center point will default
-     * to sea level and will not automatically update. Defaults to true. Needs to be set to false to
-     * keep the camera above ground when pitch \> 90 degrees.
-     */
     getCenterClampedToGround(): boolean { return this._centerClampedToGround; }
 
-    /**
-     * Sets the value of `centerClampedToGround`.
-     *
-     * If true, the elevation of the center point will automatically be set to the terrain elevation
-     * (or zero if terrain is not enabled). If false, the elevation of the center point will default
-     * to sea level and will not automatically update. Defaults to true. Needs to be set to false to
-     * keep the camera above ground when pitch \> 90 degrees.
-     */
     setCenterClampedToGround(centerClampedToGround: boolean): void {
         this._centerClampedToGround = centerClampedToGround;
     }
 
-    /**
-     * Pans the map by the specified offset.
-     *
-     * Triggers the following events: `movestart` and `moveend`.
-     *
-     * @param offset - `x` and `y` coordinates by which to pan the map.
-     * @param options - Options object
-     * @param eventData - Additional properties to be added to event objects of events triggered by this method.
-     * @see [Navigate the map with game-like controls](https://maplibre.org/maplibre-gl-js/docs/examples/navigate-the-map-with-game-like-controls/)
-     */
     panBy(offset: PointLike, options?: EaseToOptions, eventData?: any): this {
         offset = Point.convert(offset).mult(-1);
-        return this.panTo(this.transform.center, extend({offset}, options), eventData);
+        return this.panTo(this.renderedState.center, {offset, ...options}, eventData);
     }
 
-    /**
-     * Pans the map to the specified location with an animated transition.
-     *
-     * Triggers the following events: `movestart` and `moveend`.
-     *
-     * @param lnglat - The location to pan the map to.
-     * @param options - Options describing the destination and animation of the transition.
-     * @param eventData - Additional properties to be added to event objects of events triggered by this method.
-     * @example
-     * ```ts
-     * map.panTo([-74, 38]);
-     * // Specify that the panTo animation should last 5000 milliseconds.
-     * map.panTo([-74, 38], {duration: 5000});
-     * ```
-     * @see [Update a feature in realtime](https://maplibre.org/maplibre-gl-js/docs/examples/update-a-feature-in-realtime/)
-     */
     panTo(lnglat: LngLatLike, options?: EaseToOptions, eventData?: any): this {
-        return this.easeTo(extend({
-            center: lnglat
-        }, options), eventData);
+        return this.easeTo({
+            center: lnglat,
+            ...options,
+        }, eventData);
     }
 
-    /**
-     * Returns the map's current zoom level.
-     *
-     * @returns The map's current zoom level.
-     * @example
-     * ```ts
-     * map.getZoom();
-     * ```
-     */
-    getZoom(): number { return this.transform.zoom; }
+    getZoom(): number { return this.renderedState.zoom; }
 
-    /**
-     * Sets the map's zoom level. Equivalent to `jumpTo({zoom: zoom})`.
-     *
-     * Triggers the following events: `movestart`, `move`, `moveend`, `zoomstart`, `zoom`, and `zoomend`.
-     *
-     * @param zoom - The zoom level to set (0-20).
-     * @param eventData - Additional properties to be added to event objects of events triggered by this method.
-     * @example
-     * Zoom to the zoom level 5 without an animated transition
-     * ```ts
-     * map.setZoom(5);
-     * ```
-     */
     setZoom(zoom: number, eventData?: any): this {
         this.jumpTo({zoom}, eventData);
         return this;
     }
 
-    /**
-     * Zooms the map to the specified zoom level, with an animated transition.
-     *
-     * Triggers the following events: `movestart`, `move`, `moveend`, `zoomstart`, `zoom`, and `zoomend`.
-     *
-     * @param zoom - The zoom level to transition to.
-     * @param options - Options object
-     * @param eventData - Additional properties to be added to event objects of events triggered by this method.
-     * @example
-     * ```ts
-     * // Zoom to the zoom level 5 without an animated transition
-     * map.zoomTo(5);
-     * // Zoom to the zoom level 8 with an animated transition
-     * map.zoomTo(8, {
-     *   duration: 2000,
-     *   offset: [100, 50]
-     * });
-     * ```
-     */
     zoomTo(zoom: number, options?: EaseToOptions | null, eventData?: any): this {
-        return this.easeTo(extend({
-            zoom
-        }, options), eventData);
+        return this.easeTo({
+            zoom,
+            ...options,
+        }, eventData);
     }
 
-    /**
-     * Incrementally increases the map's zoom level by 1, first snapping to the nearest `zoomSnap` increment.
-     *
-     * Triggers the following events: `movestart`, `move`, `moveend`, `zoomstart`, `zoom`, and `zoomend`.
-     *
-     * @param options - Options object
-     * @param eventData - Additional properties to be added to event objects of events triggered by this method.
-     * @example
-     * Zoom the map in one level with a custom animation duration
-     * ```ts
-     * map.zoomIn({duration: 1000});
-     * ```
-     */
     zoomIn(options?: AnimationOptions, eventData?: any): this {
         this.zoomTo(evaluateZoomSnap(this.getZoom() + 1, this._zoomSnap), options, eventData);
         return this;
     }
 
-    /**
-     * Decreases the map's zoom level by 1, first snapping to the nearest `zoomSnap` increment.
-     *
-     * Triggers the following events: `movestart`, `move`, `moveend`, `zoomstart`, `zoom`, and `zoomend`.
-     *
-     * @param options - Options object
-     * @param eventData - Additional properties to be added to event objects of events triggered by this method.
-     * @example
-     * Zoom the map out one level with a custom animation offset
-     * ```ts
-     * map.zoomOut({offset: [80, 60]});
-     * ```
-     */
     zoomOut(options?: AnimationOptions, eventData?: any): this {
         this.zoomTo(evaluateZoomSnap(this.getZoom() - 1, this._zoomSnap), options, eventData);
         return this;
     }
 
-    /**
-     * Returns the map's current vertical field of view, in degrees.
-     *
-     * @returns The map's current vertical field of view.
-     * @defaultValue 36.87
-     * @example
-     * ```ts
-     * const verticalFieldOfView = map.getVerticalFieldOfView();
-     * ```
-     */
-    getVerticalFieldOfView(): number { return this.transform.fov; }
+    getVerticalFieldOfView(): number { return getFov(this.renderedState); }
 
-    /**
-     * Sets the map's vertical field of view, in degrees.
-     *
-     * Triggers the following events: `movestart`, `move`, and `moveend`.
-     *
-     * @param fov - The vertical field of view to set, in degrees (0-180).
-     * @param eventData - Additional properties to be added to event objects of events triggered by this method.
-     * @defaultValue 36.87
-     * @example
-     * Change vertical field of view to 30 degrees
-     * ```ts
-     * map.setVerticalFieldOfView(30);
-     * ```
-     */
     setVerticalFieldOfView(fov: number, eventData?: any): this {
-        if (fov != this.transform.fov) {
-            this.transform.setFov(fov);
-            this.fire(new Event('movestart', eventData))
-                .fire(new Event('move', eventData))
-                .fire(new Event('moveend', eventData));
+        if (fov != this.getVerticalFieldOfView()) {
+            this.applyStateChange(view => setFov(view, fov));
+            this.fire(new MapMovementEvent('movestart', eventData))
+                .fire(new MapMovementEvent('move', eventData))
+                .fire(new MapMovementEvent('moveend', eventData));
         }
         return this;
     }
 
-    /**
-     * Returns the map's current bearing. The bearing is the compass direction that is "up"; for example, a bearing
-     * of 90° orients the map so that east is up.
-     *
-     * @returns The map's current bearing.
-     * @see [Navigate the map with game-like controls](https://maplibre.org/maplibre-gl-js/docs/examples/navigate-the-map-with-game-like-controls/)
-     */
-    getBearing(): number { return this.transform.bearing; }
+    getBearing(): number { return getBearing(this.renderedState); }
 
-    /**
-     * Sets the map's zoom snap level.
-     *
-     * @param snap - The zoom snap level to set.
-     */
     setZoomSnap(snap: number): this {
         this._zoomSnap = snap;
         return this;
     }
 
-    /**
-     * Returns the map's current zoom snap level.
-     *
-     * @returns The map's current zoom snap level.
-     */
     getZoomSnap(): number {
         return this._zoomSnap;
     }
 
-    /**
-     * Sets the map's bearing (rotation). The bearing is the compass direction that is "up"; for example, a bearing
-     * of 90° orients the map so that east is up.
-     *
-     * Equivalent to `jumpTo({bearing: bearing})`.
-     *
-     * Triggers the following events: `movestart`, `moveend`, and `rotate`.
-     *
-     * @param bearing - The desired bearing.
-     * @param eventData - Additional properties to be added to event objects of events triggered by this method.
-     * @example
-     * Rotate the map to 90 degrees
-     * ```ts
-     * map.setBearing(90);
-     * ```
-     */
     setBearing(bearing: number, eventData?: any): this {
         this.jumpTo({bearing}, eventData);
         return this;
     }
 
-    /**
-     * Returns the current padding applied around the map viewport.
-     *
-     * @returns The current padding around the map viewport.
-     */
-    getPadding(): PaddingOptions { return this.transform.padding; }
+    getPadding(): PaddingOptions { return {...this.renderedState.padding}; }
 
-    /**
-     * Sets the padding in pixels around the viewport.
-     *
-     * Equivalent to `jumpTo({padding: padding})`.
-     *
-     * Triggers the following events: `movestart` and `moveend`.
-     *
-     * @param padding - The desired padding.
-     * @param eventData - Additional properties to be added to event objects of events triggered by this method.
-     * @example
-     * Sets a left padding of 300px, and a top padding of 50px
-     * ```ts
-     * map.setPadding({ left: 300, top: 50 });
-     * ```
-     */
     setPadding(padding: PaddingOptions, eventData?: any): this {
         this.jumpTo({padding}, eventData);
         return this;
     }
 
-    /**
-     * Rotates the map to the specified bearing, with an animated transition. The bearing is the compass direction
-     * that is "up"; for example, a bearing of 90° orients the map so that east is up.
-     *
-     * Triggers the following events: `movestart`, `moveend`, and `rotate`.
-     *
-     * @param bearing - The desired bearing.
-     * @param options - Options object
-     * @param eventData - Additional properties to be added to event objects of events triggered by this method.
-     */
     rotateTo(bearing: number, options?: EaseToOptions, eventData?: any): this {
-        return this.easeTo(extend({
-            bearing
-        }, options), eventData);
+        return this.easeTo({
+            bearing,
+            ...options,
+        }, eventData);
     }
 
-    /**
-     * Rotates the map so that north is up (0° bearing), with an animated transition.
-     *
-     * Triggers the following events: `movestart`, `moveend`, and `rotate`.
-     *
-     * @param options - Options object
-     * @param eventData - Additional properties to be added to event objects of events triggered by this method.
-     */
     resetNorth(options?: AnimationOptions, eventData?: any): this {
-        this.rotateTo(0, extend({duration: 1000}, options), eventData);
+        this.rotateTo(0, {duration: 1000, ...options}, eventData);
         return this;
     }
 
-    /**
-     * Rotates and pitches the map so that north is up (0° bearing) and pitch and roll are 0°, with an animated transition.
-     *
-     * Triggers the following events: `movestart`, `move`, `moveend`, `pitchstart`, `pitch`, `pitchend`, `rollstart`, `roll`, `rollend`, and `rotate`.
-     *
-     * @param options - Options object
-     * @param eventData - Additional properties to be added to event objects of events triggered by this method.
-     */
     resetNorthPitch(options?: AnimationOptions, eventData?: any): this {
-        this.easeTo(extend({
+        this.easeTo({
             bearing: 0,
             pitch: 0,
             roll: 0,
-            duration: 1000
-        }, options), eventData);
+            duration: 1000,
+            ...options,
+        }, eventData);
         return this;
     }
 
-    /**
-     * Snaps the map so that north is up (0° bearing), if the current bearing is close enough to it (i.e. within the
-     * `bearingSnap` threshold).
-     *
-     * Triggers the following events: `movestart`, `moveend`, and `rotate`.
-     *
-     * @param options - Options object
-     * @param eventData - Additional properties to be added to event objects of events triggered by this method.
-     */
     snapToNorth(options?: AnimationOptions, eventData?: any): this {
         if (Math.abs(this.getBearing()) < this._bearingSnap) {
             return this.resetNorth(options, eventData);
@@ -728,65 +661,27 @@ export abstract class Camera extends Evented {
         return this;
     }
 
-    /**
-     * Returns the map's current pitch (tilt).
-     *
-     * @returns The map's current pitch, measured in degrees away from the plane of the screen.
-     */
-    getPitch(): number { return this.transform.pitch; }
+    getPitch(): number { return getPitch(this.renderedState); }
 
-    /**
-     * Sets the map's pitch (tilt). Equivalent to `jumpTo({pitch: pitch})`.
-     *
-     * Triggers the following events: `movestart`, `moveend`, `pitchstart`, and `pitchend`.
-     *
-     * @param pitch - The pitch to set, measured in degrees away from the plane of the screen (0-60).
-     * @param eventData - Additional properties to be added to event objects of events triggered by this method.
-     */
     setPitch(pitch: number, eventData?: any): this {
         this.jumpTo({pitch}, eventData);
         return this;
     }
 
-    /**
-     * Returns the map's current roll angle.
-     *
-     * @returns The map's current roll, measured in degrees about the camera boresight.
-     */
-    getRoll(): number { return this.transform.roll; }
+    getRoll(): number { return getRoll(this.renderedState); }
 
-    /**
-     * Sets the map's roll angle. Equivalent to `jumpTo({roll: roll})`.
-     *
-     * Triggers the following events: `movestart`, `moveend`, `rollstart`, and `rollend`.
-     *
-     * @param roll - The roll to set, measured in degrees about the camera boresight
-     * @param eventData - Additional properties to be added to event objects of events triggered by this method.
-     */
     setRoll(roll: number, eventData?: any): this {
         this.jumpTo({roll}, eventData);
         return this;
     }
 
     /**
-     * @param bounds - Calculate the center for these bounds in the viewport and use
-     * the highest zoom level up to and including {@link Map.getMaxZoom} that fits
-     * in the viewport. LngLatBounds represent a box that is always axis-aligned with bearing 0.
-     * Bounds will be taken in [sw, ne] order. Southwest point will always be to the left of the northeast point.
-     * @param options - Options object
-     * @returns If map is able to fit to provided bounds, returns `center`, `zoom`, and `bearing`.
-     * If map is unable to fit, method will warn and return undefined.
-     * @example
-     * ```ts
-     * let bbox = [[-79, 43], [-73, 45]];
-     * let newCameraTransform = map.cameraForBounds(bbox, {
-     *   padding: {top: 10, bottom:25, left: 15, right: 5}
-     * });
-     * ```
+     * Returns {@link JumpToOptions} so the result can carry `padding` when `absolutePadding` is set.
+     * Once that is the default, `padding` can move onto {@link CameraOptions} and this can return it.
      */
-    cameraForBounds(bounds: LngLatBoundsLike, options?: CameraForBoundsOptions): CenterZoomBearing | undefined {
+    cameraForBounds(bounds: LngLatBoundsLike, options?: CameraForBoundsOptions): JumpToOptions | undefined {
         bounds = LngLatBounds.convert(bounds).adjustAntiMeridian();
-        const bearing = options && options.bearing || 0;
+        const bearing = options?.bearing || 0;
 
         return this._cameraForBoxAndBearing(bounds.getNorthWest(), bounds.getSouthEast(), bearing, options);
     }
@@ -800,7 +695,8 @@ export abstract class Camera extends Evented {
      * @param p1 - Second point
      * @param bearing - Desired map bearing at end of animation, in degrees
      * @param options - the camera options
-     * @returns If map is able to fit to provided bounds, returns `center`, `zoom`, and `bearing`.
+     * @returns If map is able to fit to provided bounds, returns `center`, `zoom`, and `bearing`,
+     *      plus `padding` when `absolutePadding` is set.
      *      If map is unable to fit, method will warn and return undefined.
      * @example
      * ```ts
@@ -812,18 +708,19 @@ export abstract class Camera extends Evented {
      * });
      * ```
      */
-    _cameraForBoxAndBearing(p0: LngLatLike, p1: LngLatLike, bearing: number, options?: CameraForBoundsOptions): CenterZoomBearing | undefined {
+    _cameraForBoxAndBearing(p0: LngLatLike, p1: LngLatLike, bearing: number, options?: CameraForBoundsOptions): JumpToOptions | undefined {
         const defaultPadding = {
             top: 0,
             bottom: 0,
             right: 0,
             left: 0
         };
-        options = extend({
+        options = {
             padding: defaultPadding,
             offset: [0, 0],
-            maxZoom: this.transform.maxZoom
-        }, options);
+            maxZoom: this.renderedState.maxZoom,
+            ...options,
+        };
 
         if (typeof options.padding === 'number') {
             const p = options.padding;
@@ -835,34 +732,22 @@ export abstract class Camera extends Evented {
             };
         }
 
-        const padding = extend(defaultPadding, options.padding) as PaddingOptions;
+        const padding = {...defaultPadding, ...options.padding} as PaddingOptions;
         options.padding = padding;
-        const tr = this.transform;
         const bounds = new LngLatBounds(p0, p1);
 
-        return this.cameraHelper.cameraForBoxAndBearing(options, padding, bounds, bearing, tr);
+        const noPadding = {top: 0, bottom: 0, right: 0, left: 0};
+        const fitPadding = options.absolutePadding ? noPadding : padding;
+        const mapPadding = options.absolutePadding ? padding : {...noPadding, ...this.renderedState.padding} as PaddingOptions;
+
+        const result = getCameraMotions(this.context).cameraForBoxAndBearing(options, fitPadding, mapPadding, bounds, bearing, this.renderedState, this.context);
+        if (!result) return undefined;
+        if (this._zoomSnap) {
+            result.zoom = evaluateZoomSnap(result.zoom, this._zoomSnap, -1);
+        }
+        return options.absolutePadding ? {...result, padding} : result;
     }
 
-    /**
-     * Pans and zooms the map to contain its visible area within the specified geographical bounds.
-     * This function will also reset the map's bearing to 0 if bearing is nonzero.
-     *
-     * Triggers the following events: `movestart` and `moveend`.
-     *
-     * @param bounds - Center these bounds in the viewport and use the highest
-     * zoom level up to and including {@link Map.getMaxZoom} that fits them in the viewport.
-     * Bounds will be taken in [sw, ne] order. Southwest point will always be to the left of the northeast point.
-     * @param options - Options supports all properties from {@link AnimationOptions} and {@link CameraOptions} in addition to the fields below.
-     * @param eventData - Additional properties to be added to event objects of events triggered by this method.
-     * @example
-     * ```ts
-     * let bbox = [[-79, 43], [-73, 45]];
-     * map.fitBounds(bbox, {
-     *   padding: {top: 10, bottom:25, left: 15, right: 5}
-     * });
-     * ```
-     * @see [Fit a map to a bounding box](https://maplibre.org/maplibre-gl-js/docs/examples/fit-a-map-to-a-bounding-box/)
-     */
     fitBounds(bounds: LngLatBoundsLike, options?: FitBoundsOptions, eventData?: any): this {
         return this._fitInternal(
             this.cameraForBounds(bounds, options),
@@ -870,213 +755,144 @@ export abstract class Camera extends Evented {
             eventData);
     }
 
-    /**
-     * Pans, rotates and zooms the map to to fit the box made by points p0 and p1
-     * once the map is rotated to the specified bearing. To zoom without rotating,
-     * pass in the current map bearing.
-     *
-     * Triggers the following events: `movestart`, `move`, `moveend`, `zoomstart`, `zoom`, `zoomend` and `rotate`.
-     *
-     * @param p0 - First point on screen, in pixel coordinates
-     * @param p1 - Second point on screen, in pixel coordinates
-     * @param bearing - Desired map bearing at end of animation, in degrees
-     * @param options - Options object
-     * @param eventData - Additional properties to be added to event objects of events triggered by this method.
-     * @example
-     * ```ts
-     * let p0 = [220, 400];
-     * let p1 = [500, 900];
-     * map.fitScreenCoordinates(p0, p1, map.getBearing(), {
-     *   padding: {top: 10, bottom:25, left: 15, right: 5}
-     * });
-     * ```
-     * @see Used by {@link BoxZoomHandler}
-     */
     fitScreenCoordinates(p0: PointLike, p1: PointLike, bearing: number, options?: FitBoundsOptions, eventData?: any): this {
-        return this._fitInternal(
-            this._cameraForBoxAndBearing(
-                this.transform.screenPointToLocation(Point.convert(p0)),
-                this.transform.screenPointToLocation(Point.convert(p1)),
-                bearing,
-                options),
-            options,
-            eventData);
+        return this._fitInternal(this.cameraForScreenBox(p0, p1, bearing, options), options, eventData);
     }
 
-    _fitInternal(calculatedOptions?: CenterZoomBearing, options?: FitBoundsOptions, eventData?: any): this {
+    /**
+     * @internal
+     * The camera that fits a box drawn on the screen with the map turned to `bearing`, which
+     * {@link Camera.fitScreenCoordinates} moves to, or undefined where no zoom fits the box.
+     */
+    cameraForScreenBox(p0: PointLike, p1: PointLike, bearing: number, options?: CameraForBoundsOptions): JumpToOptions | undefined {
+        const projectedCamera = this.projectedCamera;
+        const cameraMath = getCameraMath(projectedCamera);
+        const {worldCoordinateHelper} = this.context;
+        return this._cameraForBoxAndBearing(
+            cameraMath.screenPointToLocation(projectedCamera, worldCoordinateHelper, Point.convert(p0)),
+            cameraMath.screenPointToLocation(projectedCamera, worldCoordinateHelper, Point.convert(p1)),
+            bearing,
+            options);
+    }
+
+    _fitInternal(calculatedOptions?: JumpToOptions, options?: FitBoundsOptions, eventData?: any): this {
         // cameraForBounds warns + returns undefined if unable to fit:
         if (!calculatedOptions) return this;
 
-        options = extend(calculatedOptions, options);
-        // Explicitly remove the padding field because, calculatedOptions already accounts for padding by setting zoom and center accordingly.
-        delete options.padding;
+        options = {...calculatedOptions, ...options};
+        if (options.absolutePadding) {
+            options.padding = calculatedOptions.padding;
+            delete options.absolutePadding;
+        } else {
+            // Explicitly remove the padding field because, calculatedOptions already accounts for padding by setting zoom and center accordingly.
+            delete options.padding;
+        }
 
         return options.linear ?
             this.easeTo(options, eventData) :
             this.flyTo(options, eventData);
     }
 
-    /**
-     * Changes any combination of center, zoom, bearing, pitch, and roll, without
-     * an animated transition. The map will retain its current values for any
-     * details not specified in `options`.
-     *
-     * Triggers the following events: `movestart`, `move`, `moveend`, `zoomstart`, `zoom`, `zoomend`, `pitchstart`,
-     * `pitch`, `pitchend`, `rollstart`, `roll`, `rollend` and `rotate`.
-     *
-     * @param options - Options object
-     * @param eventData - Additional properties to be added to event objects of events triggered by this method.
-     * @example
-     * ```ts
-     * // jump to coordinates at current zoom
-     * map.jumpTo({center: [0, 0]});
-     * // jump with zoom, pitch, and bearing options
-     * map.jumpTo({
-     *   center: [0, 0],
-     *   zoom: 8,
-     *   pitch: 45,
-     *   bearing: 90
-     * });
-     * ```
-     * @see [Jump to a series of locations](https://maplibre.org/maplibre-gl-js/docs/examples/jump-to-a-series-of-locations/)
-     * @see [Update a feature in realtime](https://maplibre.org/maplibre-gl-js/docs/examples/update-a-feature-in-realtime/)
-     */
     jumpTo(options: JumpToOptions, eventData?: any): this {
-        this.stop();
+        this._scheduler.interrupt();
 
-        const tr = this._getTransformForUpdate();
-        let bearingChanged = false,
-            pitchChanged = false;
-        let rollChanged = false;
-
-        const oldZoom = tr.zoom;
-
-        this.cameraHelper.handleJumpToCenterZoom(tr, options);
-
-        const zoomChanged = tr.zoom !== oldZoom;
-
-        if ('elevation' in options && tr.elevation !== +options.elevation) {
-            tr.setElevation(+options.elevation);
+        if (options.zoom !== undefined && this._zoomSnap) {
+            options.zoom = evaluateZoomSnap(options.zoom, this._zoomSnap);
         }
 
-        if ('bearing' in options && tr.bearing !== +options.bearing) {
-            bearingChanged = true;
-            tr.setBearing(+options.bearing);
-        }
+        let view = this.getStateForUpdate();
+        const context = this.context;
 
-        if ('pitch' in options && tr.pitch !== +options.pitch) {
-            pitchChanged = true;
-            tr.setPitch(+options.pitch);
+        const oldZoom = view.zoom;
+        if (this.terrain && this.getCenterClampedToGround()) {
+            const center = options.center ? LngLat.convert(options.center) : view.center;
+            const {elevation, demState} = this.terrain.getElevationAndDEMStateForLngLat(center, this._metricsOf(view).tileZoom);
+            if (demState !== 'loading') view = setElevation(view, context, elevation);
         }
+        view = getCameraMotions(context).jumpToCenterZoom(view, context, options);
 
-        if ('roll' in options && tr.roll !== +options.roll) {
-            rollChanged = true;
-            tr.setRoll(+options.roll);
+        const zoomChanged = view.zoom !== oldZoom;
+        const bearingChanged = options.bearing !== undefined && getBearing(view) !== +options.bearing;
+        const pitchChanged = options.pitch !== undefined && getPitch(view) !== +options.pitch;
+        const rollChanged = options.roll !== undefined && getRoll(view) !== +options.roll;
+
+        if (options.elevation !== undefined && view.elevation !== +options.elevation) {
+            view = setElevation(view, context, +options.elevation);
         }
-
-        if (options.padding != null && !tr.isPaddingEqual(options.padding)) {
-            tr.setPadding(options.padding);
+        if (bearingChanged) view = setBearing(view, +options.bearing);
+        if (pitchChanged) view = setPitch(view, +options.pitch);
+        if (rollChanged) view = setRoll(view, +options.roll);
+        if (options.padding != null && !isPaddingEqual(view.padding, options.padding)) {
+            view = setPadding(view, context, options.padding);
         }
-        this._applyUpdatedTransform(tr);
+        this.applyUpdatedState(view);
 
-        this.fire(new Event('movestart', eventData))
-            .fire(new Event('move', eventData));
+        const events = [
+            new MapMovementEvent('movestart', eventData),
+            new MapMovementEvent('move', eventData)
+        ];
 
         if (zoomChanged) {
-            this.fire(new Event('zoomstart', eventData))
-                .fire(new Event('zoom', eventData))
-                .fire(new Event('zoomend', eventData));
+            events.push(
+                new MapMovementEvent('zoomstart', eventData),
+                new MapMovementEvent('zoom', eventData),
+                new MapMovementEvent('zoomend', eventData));
         }
 
         if (bearingChanged) {
-            this.fire(new Event('rotatestart', eventData))
-                .fire(new Event('rotate', eventData))
-                .fire(new Event('rotateend', eventData));
+            events.push(
+                new MapMovementEvent('rotatestart', eventData),
+                new MapMovementEvent('rotate', eventData),
+                new MapMovementEvent('rotateend', eventData));
         }
 
         if (pitchChanged) {
-            this.fire(new Event('pitchstart', eventData))
-                .fire(new Event('pitch', eventData))
-                .fire(new Event('pitchend', eventData));
+            events.push(
+                new MapMovementEvent('pitchstart', eventData),
+                new MapMovementEvent('pitch', eventData),
+                new MapMovementEvent('pitchend', eventData));
         }
 
         if (rollChanged) {
-            this.fire(new Event('rollstart', eventData))
-                .fire(new Event('roll', eventData))
-                .fire(new Event('rollend', eventData));
+            events.push(
+                new MapMovementEvent('rollstart', eventData),
+                new MapMovementEvent('roll', eventData),
+                new MapMovementEvent('rollend', eventData));
         }
 
-        return this.fire(new Event('moveend', eventData));
+        events.push(new MapMovementEvent('moveend', eventData));
+        this._scheduler.fireAfterQueued(events);
+        return this;
     }
 
     /**
-     * Given a camera 'from' position and a position to look at (`to`), calculates zoom and camera rotation and returns them as {@link CameraOptions}.
-     * @param from - The camera to look from
-     * @param altitudeFrom - The altitude of the camera to look from
-     * @param to - The center to look at
-     * @param altitudeTo - Optional altitude of the center to look at. If none given the ground height will be used.
-     * @returns the calculated camera options
-     * @example
-     * ```ts
-     * // Calculate options to look from (1°, 0°, 1000m) to (1°, 1°, 0m)
-     * const cameraLngLat = new LngLat(1, 0);
-     * const cameraAltitude = 1000;
-     * const targetLngLat = new LngLat(1, 1);
-     * const targetAltitude = 0;
-     * const cameraOptions = map.calculateCameraOptionsFromTo(cameraLngLat, cameraAltitude, targetLngLat, targetAltitude);
-     * // Apply calculated options
-     * map.jumpTo(cameraOptions);
-     * ```
+     * Calculates camera options for moving a geographic anchor to a screen point without
+     * changing this camera.
      */
-    calculateCameraOptionsFromTo(from: LngLatLike, altitudeFrom: number, to: LngLatLike, altitudeTo: number = 0): CameraOptions {
-        const fromMercator = MercatorCoordinate.fromLngLat(from, altitudeFrom);
-        const toMercator = MercatorCoordinate.fromLngLat(to, altitudeTo);
-        const dx = toMercator.x - fromMercator.x;
-        const dy = toMercator.y - fromMercator.y;
-        const dz = toMercator.z - fromMercator.z;
-
-        const distance3D = Math.hypot(dx, dy, dz);
-        if (distance3D === 0) throw new Error('Can\'t calculate camera options with same From and To');
-
-        const groundDistance = Math.hypot(dx, dy);
-
-        const zoom = scaleZoom(this.transform.cameraToCenterDistance / distance3D / this.transform.tileSize);
-        const bearing = (Math.atan2(dx, -dy) * 180) / Math.PI;
-        let pitch = (Math.acos(groundDistance / distance3D) * 180) / Math.PI;
-        pitch = dz < 0 ? 90 - pitch : 90 + pitch;
+    calculateAnchoredCameraOptions(options: AnchoredCameraOptions): CameraOptions {
+        const projectedCamera = this.projectedCamera;
+        const anchor = LngLat.convert(options.anchorLocation);
+        const target = Point.convert(options.anchorScreenPoint);
+        const deltas: MapControlsDeltas = {
+            panDelta: target.sub(getCameraMath(projectedCamera).locationToScreenPoint(projectedCamera, this.context.worldCoordinateHelper, anchor, this.terrain)),
+            zoomDelta: options.zoom === undefined ? 0 : options.zoom - projectedCamera.zoom,
+            bearingDelta: 0,
+            pitchDelta: 0,
+            rollDelta: 0,
+            around: target,
+            aroundElevation: this.terrain?.getElevationForLngLat(anchor, projectedCamera.tileZoom)
+        };
+        const zoomed = getCameraMotions(this.context).rollPitchBearingZoom(this.renderedState, this.context, deltas);
+        const anchored = getCameraMotions(this.context).pan(zoomed, this.context, deltas, anchor);
 
         return {
-            center: toMercator.toLngLat(),
-            elevation: altitudeTo,
-            zoom,
-            pitch,
-            bearing
+            center: anchored.center,
+            zoom: anchored.zoom
         };
     }
 
-    /**
-     * Given a camera position and rotation, calculates zoom and center point and returns them as {@link CameraOptions}.
-     * @param cameraLngLat - The lng, lat of the camera to look from
-     * @param cameraAlt - The altitude of the camera to look from, in meters above sea level
-     * @param bearing - Bearing of the camera, in degrees
-     * @param pitch - Pitch of the camera, in degrees
-     * @param roll - Roll of the camera, in degrees
-     * @returns the calculated camera options
-     * @example
-     * ```ts
-     * // Calculate options to look from camera position(1°, 0°, 1000m) with bearing = 90°, pitch = 30°, and roll = 45°
-     * const cameraLngLat = new LngLat(1, 0);
-     * const cameraAltitude = 1000;
-     * const bearing = 90;
-     * const pitch = 30;
-     * const roll = 45;
-     * const cameraOptions = map.calculateCameraOptionsFromCameraLngLatAltRotation(cameraLngLat, cameraAltitude, bearing, pitch, roll);
-     * // Apply calculated options
-     * map.jumpTo(cameraOptions);
-     * ```
-     */
     calculateCameraOptionsFromCameraLngLatAltRotation(cameraLngLat: LngLatLike, cameraAlt: number, bearing: number, pitch: number, roll?: number): CameraOptions {
-        const centerInfo = this.transform.calculateCenterFromCameraLngLatAlt(cameraLngLat, cameraAlt, bearing, pitch);
+        const centerInfo = calculateCenterFromCameraLngLatAlt(this.renderedState, this.context.worldCoordinateHelper, cameraLngLat, cameraAlt, bearing, pitch);
         return {
             center: centerInfo.center,
             elevation: centerInfo.elevation,
@@ -1087,63 +903,43 @@ export abstract class Camera extends Evented {
         };
     }
 
-    /**
-     * Changes any combination of `center`, `zoom`, `bearing`, `pitch`, `roll`, and `padding` with an animated transition
-     * between old and new values. The map will retain its current values for any
-     * details not specified in `options`.
-     *
-     * !!! note "Reduced Motion"
-     *     The transition will happen instantly if the user has enabled
-     *     the `reduced motion` accessibility feature enabled in their operating system,
-     *     unless `options` includes `essential: true`.
-     *
-     * Triggers the following events: `movestart`, `move`, `moveend`, `zoomstart`, `zoom`, `zoomend`, `pitchstart`,
-     * `pitch`, `pitchend`, `rollstart`, `roll`, `rollend`, and `rotate`.
-     *
-     * @param options - Options describing the destination and animation of the transition.
-     * Accepts {@link CameraOptions} and {@link AnimationOptions}.
-     * @param eventData - Additional properties to be added to event objects of events triggered by this method.
-     * @see [Navigate the map with game-like controls](https://maplibre.org/maplibre-gl-js/docs/examples/navigate-the-map-with-game-like-controls/)
-     */
     easeTo(options: EaseToOptions, eventData?: any): this {
-        this._stop(false, options.easeId);
+        if (!this._scheduler.isContinuedBy(options.easeId)) this._scheduler.interrupt();
 
-        options = extend({
+        options = {
             offset: [0, 0],
             duration: 500,
-            easing: defaultEasing
-        }, options);
+            easing: defaultEasing,
+            ...options,
+        };
+
+        if (options.zoom !== undefined && this._zoomSnap) {
+            options.zoom = evaluateZoomSnap(options.zoom, this._zoomSnap);
+        }
 
         if (options.animate === false || (!options.essential && browser.prefersReducedMotion)) {
             options.duration = 0;
         }
 
-        const tr = this._getTransformForUpdate();
+        const view = this.getStateForUpdate();
         const startBearing = this.getBearing(),
-            startPitch = tr.pitch,
-            startRoll = tr.roll,
-            bearing = 'bearing' in options ? this._normalizeBearing(options.bearing, startBearing) : startBearing,
-            pitch = 'pitch' in options ? +options.pitch : startPitch,
-            roll = 'roll' in options ? this._normalizeBearing(options.roll, startRoll) : startRoll,
-            padding = ('padding' in options ? options.padding : tr.padding) as PaddingOptions;
+            startPitch = getPitch(view),
+            startRoll = getRoll(view),
+            bearing = options.bearing !== undefined ? this._normalizeBearing(options.bearing, startBearing) : startBearing,
+            pitch = options.pitch !== undefined ? +options.pitch : startPitch,
+            roll = options.roll !== undefined ? this._normalizeBearing(options.roll, startRoll) : startRoll,
+            padding = (options.padding !== undefined ? options.padding : view.padding) as PaddingOptions;
         const offsetAsPoint = Point.convert(options.offset);
 
         let around, aroundPoint;
 
         if (options.around) {
             around = LngLat.convert(options.around);
-            aroundPoint = tr.locationToScreenPoint(around);
+            const projectedCamera = this._projectState(view);
+            aroundPoint = getCameraMath(projectedCamera).locationToScreenPoint(projectedCamera, this.context.worldCoordinateHelper, around);
         }
 
-        const currently = {
-            moving: this._moving,
-            zooming: this._zooming,
-            rotating: this._rotating,
-            pitching: this._pitching,
-            rolling: this._rolling
-        };
-
-        const easeHandler = this.cameraHelper.handleEaseTo(tr, {
+        const easeMotion = getCameraMotions(this.context).easeTo(view, this.context, {
             bearing,
             pitch,
             roll,
@@ -1156,296 +952,514 @@ export abstract class Camera extends Evented {
             center: options.center,
         });
 
-        this._rotating = this._rotating || (startBearing !== bearing);
-        this._pitching = this._pitching || (pitch !== startPitch);
-        this._rolling = this._rolling || (roll !== startRoll);
-        this._padding = !tr.isPaddingEqual(padding);
-        this._zooming = this._zooming || easeHandler.isZooming;
-        this._easeId = options.easeId;
-        this._prepareEase(eventData, options.noMoveStart, currently);
+        const elevationHandler = this._createElevationEase(view, easeMotion.elevationCenter, options.freezeElevation);
 
-        if (this.terrain) {
-            this._prepareElevation(easeHandler.elevationCenter);
-        }
-
-        this._ease((k) => {
-            easeHandler.easeFunc(k);
-
-            if (this.terrain && !options.freezeElevation) this._updateElevation(k);
-            this._applyUpdatedTransform(tr);
-            this._fireMoveEvents(eventData);
-
-        }, (interruptingEaseId?: string) => {
-            if (this.terrain && options.freezeElevation) this._finalizeElevation();
-            this._afterEase(eventData, interruptingEaseId);
-        }, options as any);
+        this._scheduler.scheduleSegment({
+            onFrame: (k) => {
+                const frame = easeMotion.easeFunc(this._viewForUpdate(), this.context, k);
+                this.applyUpdatedState(elevationHandler.easeFunc(frame, k));
+            },
+            onFinish: () => this._finishAnimationElevation(options.freezeElevation)
+        }, {
+            duration: options.duration,
+            easing: options.easing,
+            axes: {zoom: easeMotion.isZooming, rotate: startBearing !== bearing, pitch: pitch !== startPitch, roll: roll !== startRoll},
+            eventData,
+            easeId: options.easeId,
+            movestartFired: options.noMoveStart
+        });
 
         return this;
     }
 
-    _prepareEase(eventData: any, noMoveStart: boolean,
-        currently: { moving?: boolean; zooming?: boolean; rotating?: boolean; pitching?: boolean; rolling?: boolean} = {}) {
-        this._moving = true;
-        if (!noMoveStart && !currently.moving) {
-            this.fire(new Event('movestart', eventData));
-        }
-        if (this._zooming && !currently.zooming) {
-            this.fire(new Event('zoomstart', eventData));
-        }
-        if (this._rotating && !currently.rotating) {
-            this.fire(new Event('rotatestart', eventData));
-        }
-        if (this._pitching && !currently.pitching) {
-            this.fire(new Event('pitchstart', eventData));
-        }
-        if (this._rolling && !currently.rolling) {
-            this.fire(new Event('rollstart', eventData));
-        }
-    }
-
-    _prepareElevation(center: LngLat) {
-        this._elevationCenter = center;
-        this._elevationStart = this.transform.elevation;
-        this._elevationTarget = this.terrain.getElevationForLngLatZoom(center, this.transform.tileZoom);
-        this._elevationFreeze = true;
-    }
-
-    _updateElevation(k: number) {
-
-        if (this._elevationStart === undefined || this._elevationCenter === undefined) {
-            this._prepareElevation(this.transform.center);
-        }
-
-        this.transform.setMinElevationForCurrentTile(this.terrain.getMinTileElevationForLngLatZoom(this._elevationCenter, this.transform.tileZoom));
-        const elevation = this.terrain.getElevationForLngLatZoom(this._elevationCenter, this.transform.tileZoom);
-        // target terrain updated during flight, slowly move camera to new height
-        if (k < 1 && elevation !== this._elevationTarget) {
-            const pitch1 = this._elevationTarget - this._elevationStart;
-            const pitch2 = (elevation - (pitch1 * k + this._elevationStart)) / (1 - k);
-            this._elevationStart += k * (pitch1 - pitch2);
-            this._elevationTarget = elevation;
-        }
-        this.transform.setElevation(interpolates.number(this._elevationStart, this._elevationTarget, k));
-    }
-
-    _finalizeElevation() {
-        this._elevationFreeze = false;
-        if (this.getCenterClampedToGround()) {
-            this.transform.recalculateZoomAndCenter(this.terrain);
-        }
-    }
-
     /**
-     * @internal
-     * Called when the camera is about to be manipulated.
-     * If `transformCameraUpdate` is specified or terrain is enabled, a copy of
-     * the current transform is created to track the accumulated changes.
-     * This underlying transform represents the "desired state" proposed by input handlers / animations / UI controls.
-     * It may differ from the state used for rendering (`this.transform`).
-     * @returns Transform to apply changes to
-     */
-    _getTransformForUpdate(): ITransform {
-        if (!this.transformCameraUpdate && !this.terrain) return this.transform;
-
-        if (!this._requestedCameraState) {
-            this._requestedCameraState = this.transform.clone();
-        }
-        return this._requestedCameraState;
-    }
-
-    /**
-     * @internal
-     * Checks the given transform for the camera being below terrain surface and
-     * returns new pitch and zoom to fix that.
+     * Creates the handler of the center elevation for an animation, whose `easeFunc` each frame calls after the camera
+     * helper's, and starts the animation's hold on the elevation when it has one.
      *
-     * With the new pitch and zoom, the camera will be at the same ground
-     * position but at higher altitude. It will still point to the same spot on
-     * the map.
-     *
-     * @param tr - The transform to check.
+     * Over terrain the animation either holds the center elevation, with `freezeElevation`, or eases it to the
+     * terrain under the center it ends on. Terrain that is added while an easing animation runs is eased to from the
+     * center the animation has reached by then.
+     * @param start - the camera the animation starts from
+     * @param center - the map center the animation ends on
+     * @param freeze - whether the animation holds the center elevation instead of easing it
      */
-    _elevateCameraIfInsideTerrain(tr: ITransform) : { pitch?: number; zoom?: number } {
-        if (!this.terrain && tr.elevation >= 0 && tr.pitch <= 90) {
-            return {};
+    private _createElevationEase(start: CameraViewState, center: LngLat, freeze: boolean): {easeFunc: (view: CameraViewState, k: number) => CameraViewState} {
+        if (freeze) {
+            if (this.terrain) this.holdElevation('animation');
+            return {easeFunc: view => view};
         }
-        const cameraLngLat = tr.getCameraLngLat();
-        const cameraAltitude = tr.getCameraAltitude();
-        const minAltitude = this.terrain ? this.terrain.getElevationForLngLatZoom(cameraLngLat, tr.zoom) : 0;
-        if (cameraAltitude < minAltitude) {
-            const newCamera = this.calculateCameraOptionsFromTo(
-                cameraLngLat, minAltitude, tr.center, tr.elevation);
-            return {
-                pitch: newCamera.pitch,
-                zoom: newCamera.zoom,
-            };
-        }
-        return {};
+
+        let easing = this.terrain ? this._startElevationEasing(center, start) : null;
+        return {
+            easeFunc: (view, k) => {
+                if (!this.terrain) return view;
+                easing ??= this._startElevationEasing(view.center, view);
+                return easing(view, k);
+            }
+        };
+    }
+
+    /**
+     * Starts easing the center elevation towards the terrain under `center` and returns what each frame of the
+     * animation does to it, under the `eased` rule, see {@link CenterElevationRule}.
+     *
+     * The ease follows a straight line from the elevation it starts at to the terrain elevation under `center`. DEM
+     * tiles that land during the animation move that target, and the line is then turned about the elevation reached
+     * so far, so the camera carries on towards the new target without a jump. While the DEM data under `center` is
+     * still loading, the target stays where it is. A center that is not clamped to the ground keeps its elevation.
+     * @param center - the map center the animation ends on
+     * @param start - the camera the easing starts from
+     */
+    private _startElevationEasing(center: LngLat, start: CameraViewState): (view: CameraViewState, k: number) => CameraViewState {
+        this._dispatch(setCenterElevationRule({rule: 'eased'}));
+        const tileZoom = this._metricsOf(start).tileZoom;
+        const atStart = this.terrain.getElevationAndDEMStateForLngLat(center, tileZoom);
+        let from = start.elevation;
+        let target = atStart.demState === 'loading' ? start.elevation : atStart.elevation;
+
+        return (view, k) => {
+            const {elevation, demState} = this.terrain.getElevationAndDEMStateForLngLat(center, tileZoom);
+            if (k < 1 && demState !== 'loading' && elevation !== target) {
+                const reached = interpolates.number(from, target, k);
+                const slope = (elevation - reached) / (1 - k);
+                from = reached - k * slope;
+                target = elevation;
+            }
+            if (!this.getCenterClampedToGround()) return view;
+            return setElevation(view, this.context, interpolates.number(from, target, k));
+        };
     }
 
     /**
      * @internal
-     * Called after the camera is done being manipulated.
-     * @param tr - the requested camera end state
-     * If the camera is inside terrain, it gets elevated.
-     * Call `transformCameraUpdate` if present, and then apply the "approved" changes.
+     * Holds the center elevation for a gesture or an animation with `freezeElevation`, see
+     * {@link createHeldCenterElevation}.
+     * @param holder - who holds it
      */
-    _applyUpdatedTransform(tr: ITransform) {
-        const modifiers : ((tr: ITransform) => ReturnType<CameraUpdateTransformFunction>)[] = [];
-        modifiers.push(tr => this._elevateCameraIfInsideTerrain(tr));
-        if (this.transformCameraUpdate) {
-            modifiers.push(tr => this.transformCameraUpdate(tr));
+    holdElevation(holder: ElevationHolder): void {
+        const hold = createHeldCenterElevation(holder, this.proposedProjectedCamera, this.context.worldCoordinateHelper, this.getCenterClampedToGround(), this.terrain);
+        this._dispatch(setCenterElevationRule(hold));
+    }
+
+    /**
+     * @internal
+     * Whether a movement holds the center elevation, see {@link Camera.holdElevation}.
+     */
+    isHoldingElevation(): boolean {
+        return this._state.centerElevation.rule === 'held';
+    }
+
+    /**
+     * @internal
+     * Ends a hold on the center elevation and puts the center back onto the terrain, see
+     * {@link Camera.putCenterBackOnTerrain}, or onto sea level without terrain, with the center clamped to the ground.
+     * The camera then keeps the raise it is drawn with, see {@link Camera._raiseCameraByPitchAndZoom}, so a movement
+     * that goes on from it, such as a gesture's inertia, starts from the camera as drawn.
+     */
+    releaseElevation(): void {
+        const hold = this._state.centerElevation;
+        if (hold.rule !== 'held') return;
+        this._batch(() => {
+            let view = this.getStateForUpdate();
+            this._dispatch(setCenterElevationRule({rule: 'ground'}));
+            if (this.getCenterClampedToGround()) {
+                view = this.terrain ?
+                    this.putCenterBackOnTerrain(view, this.terrain, hold.dem === 'taken') :
+                    setElevation(view, this.context, 0);
+            }
+            this.applyUpdatedState(this._raiseCameraByPitchAndZoom(view));
+        });
+    }
+
+    /**
+     * @internal
+     * Puts the center back onto the terrain at the end of a hold, re-solving zoom and center with the camera in place.
+     * After a hold that took DEM data, a center over a tile without its own DEM data yet keeps the zoom and takes the
+     * drawn elevation instead, with the camera check keeping the camera out of the terrain.
+     * @param view - the camera the end starts from
+     * @param terrain - the terrain the gesture or animation ends over
+     * @param tookDem - whether the hold carried an elevation it took from DEM data, see {@link DEMHoldState}
+     * @returns the camera with its center on the terrain
+     */
+    putCenterBackOnTerrain(view: CameraViewState, terrain: Terrain, tookDem: boolean): CameraViewState {
+        if (!tookDem || terrain.getDrawnElevationForLngLat(view.center, true) !== undefined) {
+            return getCameraSolver(this.context).recenterOnTerrain(view, this.context, terrain);
         }
-        if (!modifiers.length) {
+        const elevation = terrain.getElevationForLngLat(view.center, this._metricsOf(view).tileZoom);
+        return this._raiseCameraByPitchAndZoom(setElevation(view, this.context, elevation));
+    }
+
+    /**
+     * Applies a change of the terrain under the center (terrain set or removed, a DEM tile landed): the camera's center
+     * elevation follows the terrain by its rule, see {@link Camera._followTerrainByRule}, and the rendered camera is
+     * derived again. Without terrain the center is drawn at sea level, see {@link Camera._drawnElevation}.
+     */
+    private _applyTerrainChange(): void {
+        this._batch(() => {
+            this._dispatch(terrainChanged());
+            this._followTerrainByRule();
+        });
+    }
+
+    /**
+     * @internal
+     * Brings the camera up to date with the terrain on a rendered frame. At rest the center follows the terrain under
+     * it; while a movement runs only the lowest elevation of the tile under the rendered center is updated, the
+     * movement's frames and the terrain changes rendering the rest.
+     */
+    followTerrain(): void {
+        const rendered = this.renderedState;
+        const terrainChangedUnderCenter = this._minElevationUnder(rendered) !== rendered.minElevationForCurrentTile;
+        this._batch(() => {
+            if (terrainChangedUnderCenter) this._dispatch(terrainChanged());
+            if (!this._state.motion.moving) this._followTerrainByRule();
+        });
+    }
+
+    /**
+     * Lets the camera's center elevation follow the terrain by its rule, see {@link CenterElevationRule}: on the
+     * `ground` it takes the terrain elevation under the center unless the DEM data there is still loading, or 0
+     * without terrain; a hold takes the DEM data it waits for, see {@link takeDrawnElevation}, and keeps the terrain
+     * below where the center would sit at maxZoom once it is, see {@link noteTerrainBelowMaxZoomForCenter}.
+     */
+    private _followTerrainByRule(): void {
+        if (!this.getCenterClampedToGround()) return;
+        const rule = this._state.centerElevation;
+        if (rule.rule === 'eased') return;
+        if (!this.terrain) {
+            if (rule.rule === 'ground') this._dispatch(setViewElevation(0));
             return;
         }
-        const finalTransform = tr.clone();
-        for (const modifier of modifiers) {
-            const nextTransform = finalTransform.clone();
-            const {
-                center,
-                zoom,
-                roll,
-                pitch,
-                bearing,
-                elevation
-            } = modifier(nextTransform);
-            if (center) nextTransform.setCenter(center);
-            if (elevation !== undefined) nextTransform.setElevation(elevation);
-            if (zoom !== undefined) nextTransform.setZoom(zoom);
-            if (roll !== undefined) nextTransform.setRoll(roll);
-            if (pitch !== undefined) nextTransform.setPitch(pitch);
-            if (bearing !== undefined) nextTransform.setBearing(bearing);
-            finalTransform.apply(nextTransform, false);
-        }
-        this.transform.apply(finalTransform, false);
-    }
-
-    _fireMoveEvents(eventData?: any) {
-        this.fire(new Event('move', eventData));
-        if (this._zooming) {
-            this.fire(new Event('zoom', eventData));
-        }
-        if (this._rotating) {
-            this.fire(new Event('rotate', eventData));
-        }
-        if (this._pitching) {
-            this.fire(new Event('pitch', eventData));
-        }
-        if (this._rolling) {
-            this.fire(new Event('roll', eventData));
-        }
-    }
-
-    _afterEase(eventData?: any, easeId?: string) {
-        // if this easing is being stopped to start another easing with
-        // the same id then don't fire any events to avoid extra start/stop events
-        if (this._easeId && easeId && this._easeId === easeId) {
+        const projectedCamera = this.proposedProjectedCamera;
+        if (rule.rule === 'ground') {
+            const {elevation, demState} = this.terrain.getElevationAndDEMStateForLngLat(projectedCamera.center, projectedCamera.tileZoom);
+            if (demState !== 'loading') this._dispatch(setViewElevation(elevation));
             return;
         }
-        delete this._easeId;
+        const taken = takeDrawnElevation(rule, projectedCamera.center, this.terrain);
+        if (taken) this._dispatch(combineActions(setCenterElevationRule(taken.hold), setViewElevation(taken.elevation)));
+        const hold = this._state.centerElevation;
+        if (hold.rule !== 'held' || hold.keepsTerrainBelowMaxZoomForCenter) return;
+        const noted = noteTerrainBelowMaxZoomForCenter(hold, this.proposedProjectedCamera, this.context.worldCoordinateHelper, this.terrain);
+        if (noted !== hold) this._dispatch(setCenterElevationRule(noted));
+    }
 
-        const wasZooming = this._zooming;
-        const wasRotating = this._rotating;
-        const wasPitching = this._pitching;
-        const wasRolling = this._rolling;
-        this._moving = false;
-        this._zooming = false;
-        this._rotating = false;
-        this._pitching = false;
-        this._rolling = false;
-        this._padding = false;
-
-        if (wasZooming) {
-            this.fire(new Event('zoomend', eventData));
-        }
-        if (wasRotating) {
-            this.fire(new Event('rotateend', eventData));
-        }
-        if (wasPitching) {
-            this.fire(new Event('pitchend', eventData));
-        }
-        if (wasRolling) {
-            this.fire(new Event('rollend', eventData));
-        }
-        this.fire(new Event('moveend', eventData));
+    /** The lowest elevation of the terrain tile under a camera's center, or 0 without terrain. */
+    private _minElevationUnder(view: CameraViewState): number {
+        return this.terrain ? this.terrain.getMinTileElevationForLngLatZoom(view.center, this._metricsOf(view).tileZoom) : 0;
     }
 
     /**
-     * Changes any combination of center, zoom, bearing, pitch, and roll, animating the transition along a curve that
-     * evokes flight. The animation seamlessly incorporates zooming and panning to help
-     * the user maintain her bearings even after traversing a great distance.
+     * The camera's view at the elevation its center is drawn at, see {@link Camera._drawnElevation}, and with the
+     * lowest elevation of the terrain tile under it.
+     */
+    private _viewAsDrawn(): CameraViewState {
+        const {view} = this._state;
+        const onTile = setMinElevationForCurrentTile(view, this._minElevationUnder(view));
+        const elevation = this._drawnElevation(onTile);
+        return elevation === onTile.elevation ? onTile : setElevation(onTile, this.context, elevation);
+    }
+
+    /**
+     * The camera for a movement to change, see {@link Camera._viewAsDrawn}, remembering the elevation it was handed out
+     * with, which {@link Camera.applyUpdatedState} tells a movement's own change of elevation apart from.
+     */
+    private _viewForUpdate(): CameraViewState {
+        const view = this._viewAsDrawn();
+        this._elevationHandedOut = view.elevation;
+        return view;
+    }
+
+    /**
+     * The elevation the camera's center is drawn at: sea level without terrain under a center clamped to the ground,
+     * and while a gesture or an animation holds the center elevation, below a pitch of 90 degrees, the held elevation
+     * lifted out of the terrain, see {@link getHeldCenterElevationLift}. The camera of an animation, and of any movement
+     * without a hold, is kept above the terrain by {@link Camera._raiseCameraByPitchAndZoom} instead.
+     * @param view - the camera, see {@link CameraState.camera}
+     */
+    private _drawnElevation(view: CameraViewState): number {
+        if (!this.getCenterClampedToGround()) return view.elevation;
+        if (!this.terrain) return 0;
+        const hold = this._state.centerElevation;
+        if (hold.rule !== 'held' || getPitch(view) >= 90) return view.elevation;
+        const projectedCamera = this._projectState(view);
+        return view.elevation + getHeldCenterElevationLift(hold, projectedCamera, this.context.worldCoordinateHelper, this.terrain);
+    }
+
+    /**
+     * Whether the rendered camera keeps the camera out of the terrain by its held elevation alone, which a gesture's
+     * hold lifts, see {@link getHeldCenterElevationLift}, so that its pitch and zoom stay where the user puts them.
+     */
+    private _isLiftedByHold(view: CameraViewState): boolean {
+        const hold = this._state.centerElevation;
+        return !!this.terrain && hold.rule === 'held' && hold.holder === 'gesture' && this.getCenterClampedToGround() && getPitch(view) < 90 && !isGlobeRendering(this._projectState(view));
+    }
+
+    /**
+     * @internal
+     * Starts or continues a movement, and returns the camera for it to change, see {@link Camera._viewForUpdate}. The
+     * movement hands the camera it changed it into to {@link Camera.applyUpdatedState}.
+     */
+    getStateForUpdate(): CameraViewState {
+        this._dispatch(startMovement());
+        return this._viewForUpdate();
+    }
+
+    /**
+     * @internal
+     * Where the camera is inside the terrain, re-solves pitch and zoom so the camera sits above it at the same ground
+     * position, still looking at the same center at the same elevation; over mercator terrain high enough that its near
+     * clipping plane clears the terrain too. Without terrain the camera is kept above sea level, which only needs
+     * checking where the center elevation is negative or the pitch passes 90 degrees.
+     * @param view - the camera to check
+     * @returns `state` while the camera is clear, else the corrected camera
+     */
+    _raiseCameraByPitchAndZoom(view: CameraViewState): CameraViewState {
+        const projectedCamera = this._projectState(view);
+        if (!this.terrain && view.elevation >= 0 && projectedCamera.pitch <= 90) {
+            return view;
+        }
+        const cameraLngLat = getCameraMath(projectedCamera).getCameraLngLat(projectedCamera, this.context.worldCoordinateHelper);
+        let height = this._heightAboveCamera(projectedCamera);
+        if (height <= 0) {
+            return view;
+        }
+        let corrected = view;
+        for (let pass = 0; pass < MAX_CAMERA_RAISES && height > 0; pass++) {
+            const correctedCamera = this._projectState(corrected);
+            const altitude = getCameraMath(correctedCamera).getCameraAltitude(correctedCamera);
+            const {zoom, pitch} = getCameraSolver(this.context).calculateCameraOptionsFromTo(corrected, this.context, cameraLngLat, altitude + height, corrected.center, corrected.elevation);
+            corrected = setPitch(setZoom(corrected, this.context, zoom), pitch);
+            height = this._heightAboveCamera(this._projectState(corrected));
+        }
+        return corrected;
+    }
+
+    /** How far the terrain, or without terrain sea level, reaches above the camera, see {@link getTerrainHeightAboveCamera}. */
+    private _heightAboveCamera(projectedCamera: ProjectedCamera): number {
+        return this.terrain ? getTerrainHeightAboveCamera(projectedCamera, this.context.worldCoordinateHelper, this.terrain) : -getCameraMath(projectedCamera).getCameraAltitude(projectedCamera);
+    }
+
+    /**
+     * @internal
+     * Moves the center a zoom gesture holds onto the terrain the camera looks at and draws, with the camera where it
+     * is, so a zoom toward rising terrain slows down before it instead of running into it. Farther terrain is followed
+     * only by less than the frame zooms in, so the zoom keeps going in and speeds up gradually; a center ray that slips
+     * over a crest onto terrain far behind it, and terrain so near that the zoom passes maxZoom, which would move the
+     * camera back, are left to the gesture's end, as is everything with the center not clamped to the ground, and a
+     * globe.
+     * @param view - the camera, see {@link Camera.getStateForUpdate}
+     * @param zoomDelta - how far the frame zooms in
+     * @returns the camera with its center on the terrain, or `state` where it stays
+     */
+    moveCenterOntoTerrain(view: CameraViewState, zoomDelta: number): CameraViewState {
+        if (!this.terrain || !this.getCenterClampedToGround() || isGlobeRendering(this._projectState(view))) {
+            return view;
+        }
+        const moved = getCameraSolver(this.context).recenterOnTerrain(view, this.context, this.terrain);
+        const keepsZoomingIn = moved.zoom > view.zoom - zoomDelta && moved.zoom < moved.maxZoom;
+        if (!keepsZoomingIn) return view;
+        const terrainElevation = this.terrain.getElevationForLngLat(moved.center, this._metricsOf(moved).tileZoom);
+        return Math.abs(terrainElevation - moved.elevation) < MAX_CENTER_OFF_TERRAIN_M ? moved : view;
+    }
+
+    /**
+     * @internal
+     * Picks the point a drag turns the camera around, the terrain under the point, or the ground without terrain there,
+     * and the center for a point in the sky. On the globe, which holds no location at an elevation, a pivot on terrain
+     * is held by the planet's surface under it.
+     * @param projectedCamera - the camera the drag starts from
+     * @param point - the screen point the drag starts at
+     */
+    captureRotationPivot(projectedCamera: ProjectedCamera, point: Point): RotationPivot {
+        if (!isBelowHorizon(projectedCamera, this.context.worldCoordinateHelper, point)) {
+            return {point: projectedCamera.centerPoint, location: projectedCamera.center, distance: distanceFromCamera(projectedCamera, this.context.worldCoordinateHelper, projectedCamera.center)};
+        }
+        const hit = this.terrain ? getCameraMath(projectedCamera).screenTerrainPointToMercatorCoordinate(projectedCamera, this.context.worldCoordinateHelper, point, this.terrain) : null;
+        const location = hit ? hit.toLngLat() : getCameraMath(projectedCamera).screenPointToLocation(projectedCamera, this.context.worldCoordinateHelper, point);
+        if (hit && usesGlobeControls(this.context)) {
+            return {point: getCameraMath(projectedCamera).locationToScreenPoint(projectedCamera, this.context.worldCoordinateHelper, location), location, distance: distanceFromCamera(projectedCamera, this.context.worldCoordinateHelper, location)};
+        }
+        return {point, location, elevation: hit?.z, distance: distanceFromCamera(projectedCamera, this.context.worldCoordinateHelper, location, hit?.z)};
+    }
+
+    /**
+     * @internal
+     * Turns the camera around a pivot, keeping only the change of bearing where the tilt would bring the pivot close to
+     * the horizon. A pivot at the center turns the camera in place, without that limit.
+     * @param view - the camera, see {@link Camera.getStateForUpdate}
+     * @param pivot - the pivot, see {@link Camera.captureRotationPivot}
+     * @param deltas - the frame's change of bearing, pitch and roll
+     * @returns the turned camera, and whether the pivot was held: it cannot be where the camera would have to pass a
+     * pole of the globe, which turns the camera in place
+     */
+    orbitRotationPivot(view: CameraViewState, pivot: RotationPivot, deltas: MapControlsDeltas): {state: CameraViewState; held: boolean} {
+        if (pivot.point.equals(getCenterPoint(view))) {
+            return {state: getCameraMotions(this.context).rollPitchBearingZoom(view, this.context, deltas), held: true};
+        }
+        const turned = this._turnAroundPivot(view, pivot, deltas) ?? this._turnAroundPivot(view, pivot, {...deltas, pitchDelta: 0, rollDelta: 0});
+        if (!turned) {
+            return {state: getCameraMotions(this.context).rollPitchBearingZoom(view, this.context, deltas), held: false};
+        }
+        return {state: turned, held: true};
+    }
+
+    /**
+     * @internal
+     * Returns the camera turned around the pivot, or null where that would make it look up, bring the pivot close to the
+     * horizon or lose it.
+     */
+    _turnAroundPivot(start: CameraViewState, pivot: RotationPivot, deltas: MapControlsDeltas): CameraViewState | null {
+        const turned = getCameraMotions(this.context).rollPitchBearingZoom(start, this.context, deltas);
+        if (getPitch(turned) >= 90 || !isBelowHorizon(this._projectState(turned), this.context.worldCoordinateHelper, pivot.point)) return null;
+        const held = holdPivot(turned, this.context, pivot);
+        return held && isAtScreenPoint(this._projectState(held), this.context.worldCoordinateHelper, pivot) ? held : null;
+    }
+
+    /**
+     * @internal
+     * Takes the camera a movement changed the one from {@link Camera.getStateForUpdate} into as the camera. An
+     * elevation the movement left where it was handed out stays the camera's own, which it was drawn from, see
+     * {@link Camera._viewForUpdate}. The center elevation then follows the terrain by its rule.
+     * @param view - the camera the movement changed it into
+     */
+    applyUpdatedState(view: CameraViewState): void {
+        this._batch(() => {
+            this._dispatch(setView(view.elevation === this._elevationHandedOut ? {...view, elevation: this._state.view.elevation} : view));
+            this._followTerrainByRule();
+        });
+    }
+
+    /**
+     * @internal
+     * Applies a change that is not itself a movement, such as new bounds, limits or field of view, the way any camera
+     * update is applied. At rest the change ends there, see {@link endMovement}.
+     */
+    applyStateChange(change: (view: CameraViewState, context: CameraContext) => CameraViewState): void {
+        const moving = this._state.motion.moving;
+        this.applyUpdatedState(change(this.getStateForUpdate(), this.context));
+        if (!moving) this._dispatch(endMovement(this.renderedState));
+    }
+
+    /**
+     * The camera the map is drawn with: the camera at the elevation its center is drawn at, see
+     * {@link Camera._viewAsDrawn}. While a movement runs, it is kept out of the terrain, see
+     * {@link Camera._correctedForMovement}, and takes the adjustment `transformCameraUpdate` made, see
+     * {@link CameraMotionState.adjustment}.
+     */
+    private _renderedFromProposal(): CameraViewState {
+        const drawn = this._viewAsDrawn();
+        const motion = this._state.motion;
+        if (!motion.moving) return drawn;
+        const corrected = this._correctedForMovement(drawn);
+        const adjustment = motion.adjustment;
+        if (!adjustment) return corrected;
+        const adjusted = this._applyAdjustment(corrected, adjustment);
+        return setMinElevationForCurrentTile(adjusted, this._minElevationUnder(adjusted));
+    }
+
+    /**
+     * A movement's camera kept out of the terrain: by a gesture's lift, see {@link Camera._isLiftedByHold}, or by
+     * {@link Camera._raiseCameraByPitchAndZoom}.
+     */
+    private _correctedForMovement(drawn: CameraViewState): CameraViewState {
+        return this._isLiftedByHold(drawn) ? drawn : this._raiseCameraByPitchAndZoom(drawn);
+    }
+
+    /**
+     * Lets `transformCameraUpdate` adjust the camera a movement draws: it is shown the camera as the movement corrects
+     * it, and what it returns is kept as the movement's adjustment, see {@link CameraMotionState.adjustment}. Without the
+     * callback there is no adjustment, and at rest there is no movement to adjust.
+     */
+    private _adjustMovement(): void {
+        if (!this._state.motion.moving) return;
+        if (!this.transformCameraUpdate) {
+            this._dispatch(adjustCamera(null));
+            return;
+        }
+        const corrected = this._correctedForMovement(this._viewAsDrawn());
+        this._dispatch(adjustCamera(this.transformCameraUpdate(this._metricsOf(corrected))));
+    }
+
+    /** The camera with an adjustment applied, kept out of the terrain where the adjustment sets the elevation. */
+    private _applyAdjustment(camera: CameraViewState, {center, zoom, roll, pitch, bearing, elevation}: CameraAdjustment): CameraViewState {
+        const context = this.context;
+        let adjusted = camera;
+        if (center) adjusted = setCenter(adjusted, context, center);
+        if (elevation !== undefined) adjusted = setElevation(adjusted, context, elevation);
+        if (zoom !== undefined) adjusted = setZoom(adjusted, context, zoom);
+        if (roll !== undefined) adjusted = setRoll(adjusted, roll);
+        if (pitch !== undefined) adjusted = setPitch(adjusted, pitch);
+        if (bearing !== undefined) adjusted = setBearing(adjusted, bearing);
+        return elevation === undefined ? adjusted : this._raiseCameraByPitchAndZoom(adjusted);
+    }
+
+    /**
+     * Ends an animation's work on the center elevation, whether it ran to the end or was interrupted. An animation that
+     * held it takes the DEM data that landed since its last frame and puts the center back onto the terrain, see
+     * {@link Camera.releaseElevation}; one that eased it hands it back to the terrain.
+     * @param freezeElevation - whether the animation held the center elevation
+     */
+    private _finishAnimationElevation(freezeElevation: boolean = false): void {
+        const rule = this._state.centerElevation;
+        if (rule.rule === 'eased') {
+            this._dispatch(setCenterElevationRule({rule: 'ground'}));
+            return;
+        }
+        if (rule.rule === 'held') {
+            this._followTerrainByRule();
+            this.releaseElevation();
+            return;
+        }
+        if (!freezeElevation || !this.terrain || !this.getCenterClampedToGround()) return;
+        this.applyUpdatedState(this.putCenterBackOnTerrain(this.getStateForUpdate(), this.terrain, false));
+    }
+
+    /*
+     * This method implements an “optimal path” animation, as detailed in:
      *
-     * !!! note "Reduced Motion"
-     *     The animation will be skipped, and this will behave equivalently to `jumpTo`
-     *     if the user has the `reduced motion` accessibility feature enabled in their operating system,
-     *     unless 'options' includes `essential: true`.
+     * Van Wijk, Jarke J.; Nuij, Wim A. A. “Smooth and efficient zooming and panning.” INFOVIS
+     * ’03. pp. 15–22. <https://www.win.tue.nl/~vanwijk/zoompan.pdf#page=5>.
      *
-     * Triggers the following events: `movestart`, `move`, `moveend`, `zoomstart`, `zoom`, `zoomend`, `pitchstart`,
-     * `pitch`, `pitchend`, `rollstart`, `roll`, `rollend`, and `rotate`.
-     *
-     * @param options - Options describing the destination and animation of the transition.
-     * Accepts {@link CameraOptions}, {@link AnimationOptions},
-     * and the following additional options.
-     * @param eventData - Additional properties to be added to event objects of events triggered by this method.
-     * @example
-     * ```ts
-     * // fly with default options to null island
-     * map.flyTo({center: [0, 0], zoom: 9});
-     * // using flyTo options
-     * map.flyTo({
-     *   center: [0, 0],
-     *   zoom: 9,
-     *   speed: 0.2,
-     *   curve: 1,
-     *   easing(t) {
-     *     return t;
-     *   }
-     * });
-     * ```
-     * @see [Fly to a location](https://maplibre.org/maplibre-gl-js/docs/examples/fly-to-a-location/)
-     * @see [Slowly fly to a location](https://maplibre.org/maplibre-gl-js/docs/examples/slowly-fly-to-a-location/)
-     * @see [Fly to a location based on scroll position](https://maplibre.org/maplibre-gl-js/docs/examples/fly-to-a-location-based-on-scroll-position/)
+     * Where applicable, local variable documentation begins with the associated variable or
+     * function in van Wijk (2003).
      */
     flyTo(options: FlyToOptions, eventData?: any): this {
-        // Fall through to jumpTo if user has set prefers-reduced-motion
         if (!options.essential && browser.prefersReducedMotion) {
-            const coercedOptions = pick(options, ['center', 'zoom', 'bearing', 'pitch', 'roll', 'elevation', 'padding']) as JumpToOptions;
-            return this.jumpTo(coercedOptions, eventData);
+            return this.easeTo(options, eventData);
         }
 
-        // This method implements an “optimal path” animation, as detailed in:
-        //
-        // Van Wijk, Jarke J.; Nuij, Wim A. A. “Smooth and efficient zooming and panning.” INFOVIS
-        //   ’03. pp. 15–22. <https://www.win.tue.nl/~vanwijk/zoompan.pdf#page=5>.
-        //
-        // Where applicable, local variable documentation begins with the associated variable or
-        // function in van Wijk (2003).
+        this._scheduler.interrupt();
 
-        this.stop();
-
-        options = extend({
+        options = {
             offset: [0, 0],
             speed: 1.2,
             curve: 1.42,
-            easing: defaultEasing
-        }, options);
+            easing: defaultEasing,
+            ...options,
+        };
 
-        const tr = this._getTransformForUpdate(),
-            startBearing = tr.bearing,
-            startPitch = tr.pitch,
-            startRoll = tr.roll,
-            startPadding = tr.padding;
+        if (options.zoom !== undefined && this._zoomSnap) {
+            options.zoom = evaluateZoomSnap(options.zoom, this._zoomSnap);
+        }
 
-        const bearing = 'bearing' in options ? this._normalizeBearing(options.bearing, startBearing) : startBearing;
-        const pitch = 'pitch' in options ? +options.pitch : startPitch;
-        const roll = 'roll' in options ? this._normalizeBearing(options.roll, startRoll) : startRoll;
-        const padding = ('padding' in options ? options.padding : tr.padding) as PaddingOptions;
+        const view = this.getStateForUpdate(),
+            startBearing = getBearing(view),
+            startPitch = getPitch(view),
+            startRoll = getRoll(view),
+            startPadding = view.padding;
+
+        const bearing = options.bearing !== undefined ? this._normalizeBearing(options.bearing, startBearing) : startBearing;
+        const pitch = options.pitch !== undefined ? +options.pitch : startPitch;
+        const roll = options.roll !== undefined ? this._normalizeBearing(options.roll, startRoll) : startRoll;
+        const padding = (options.padding !== undefined ? options.padding : view.padding) as PaddingOptions;
 
         const offsetAsPoint = Point.convert(options.offset);
-        let pointAtOffset = tr.centerPoint.add(offsetAsPoint);
-        const locationAtOffset = tr.screenPointToLocation(pointAtOffset);
+        let pointAtOffset = getCenterPoint(view).add(offsetAsPoint);
+        const projectedCamera = this._projectState(view);
+        const locationAtOffset = getCameraMath(projectedCamera).screenPointToLocation(projectedCamera, this.context.worldCoordinateHelper, pointAtOffset);
 
-        const flyToHandler = this.cameraHelper.handleFlyTo(tr, {
+        const flyToMotion = getCameraMotions(this.context).flyTo(view, this.context, {
             bearing,
             pitch,
             roll,
@@ -1460,19 +1474,19 @@ export abstract class Camera extends Evented {
         let rho = options.curve;
 
         // w₀: Initial visible span, measured in pixels at the initial scale.
-        const w0 = Math.max(tr.width, tr.height);
+        const w0 = Math.max(view.width, view.height);
         // w₁: Final visible span, measured in pixels with respect to the initial scale.
-        const w1 = w0 / flyToHandler.scaleOfZoom;
+        const w1 = w0 / flyToMotion.scaleOfZoom;
         // Length of the flight path as projected onto the ground plane, measured in pixels from
         // the world image origin at the initial scale.
-        const u1 = flyToHandler.pixelPathLength;
+        const u1 = flyToMotion.pixelPathLength;
 
-        if (typeof flyToHandler.scaleOfMinZoom === 'number') {
-            // w<sub>m</sub>: Maximum visible span, measured in pixels with respect to the initial
-            // scale.
-            const wMax = w0 / flyToHandler.scaleOfMinZoom;
-            rho = Math.sqrt(wMax / u1 * 2);
-        }
+        // w<sub>m</sub>: Maximum visible span, measured in pixels with respect to the initial
+        // scale.
+        const wMax = w0 / flyToMotion.scaleOfMinZoom;
+        // Only reduce rho (limit zoom-out). If the natural arc stays within the minZoom
+        // boundary, preserve the default rho rather than forcing the arc deeper.
+        rho = Math.min(rho, Math.sqrt(wMax / u1 * 2));
 
         // ρ²
         const rho2 = rho * rho;
@@ -1521,10 +1535,10 @@ export abstract class Camera extends Evented {
             w = (s) => Math.exp(k * rho * s);
         }
 
-        if ('duration' in options) {
+        if (options.duration !== undefined) {
             options.duration = +options.duration;
         } else {
-            const V = 'screenSpeed' in options ? +options.screenSpeed / rho : +options.speed;
+            const V = options.screenSpeed !== undefined ? +options.screenSpeed / rho : +options.speed;
             options.duration = 1000 * S / V;
         }
 
@@ -1532,115 +1546,52 @@ export abstract class Camera extends Evented {
             options.duration = 0;
         }
 
-        this._zooming = true;
-        this._rotating = (startBearing !== bearing);
-        this._pitching = (pitch !== startPitch);
-        this._rolling = (roll !== startRoll);
-        this._padding = !tr.isPaddingEqual(padding as PaddingOptions);
+        const rotating = startBearing !== bearing;
+        const pitching = pitch !== startPitch;
+        const rolling = roll !== startRoll;
+        const paddingChanging = !isPaddingEqual(view.padding, padding);
 
-        this._prepareEase(eventData, false);
-        if (this.terrain) this._prepareElevation(flyToHandler.targetCenter);
+        const elevationHandler = this._createElevationEase(view, flyToMotion.targetCenter, options.freezeElevation);
 
-        this._ease((k) => {
-            // s: The distance traveled along the flight path, measured in ρ-screenfulls.
-            const s = k * S;
-            const scale = 1 / w(s);
-            const centerFactor = u(s);
-            if (this._rotating) {
-                tr.setBearing(interpolates.number(startBearing, bearing, k));
-            }
-            if (this._pitching) {
-                tr.setPitch(interpolates.number(startPitch, pitch, k));
-            }
-            if (this._rolling) {
-                tr.setRoll(interpolates.number(startRoll, roll, k));
-            }
-            if (this._padding) {
-                tr.interpolatePadding(startPadding, padding as PaddingOptions, k);
-                // When padding is being applied, Transform.centerPoint is changing continuously,
-                // thus we need to recalculate offsetPoint every frame
-                pointAtOffset = tr.centerPoint.add(offsetAsPoint);
-            }
+        this._scheduler.scheduleSegment({
+            onFrame: (k) => {
+                const context = this.context;
+                let frame = this._viewForUpdate();
+                // s: The distance traveled along the flight path, measured in ρ-screenfulls.
+                const s = k * S;
+                const scale = 1 / w(s);
+                const centerFactor = u(s);
+                if (rotating) frame = setBearing(frame, interpolates.number(startBearing, bearing, k));
+                if (pitching) frame = setPitch(frame, interpolates.number(startPitch, pitch, k));
+                if (rolling) frame = setRoll(frame, interpolates.number(startRoll, roll, k));
+                if (paddingChanging) {
+                    frame = interpolatePadding(frame, context, startPadding, padding, k);
+                    // The center point moves with the padding, and the offset point with it.
+                    pointAtOffset = getCenterPoint(frame).add(offsetAsPoint);
+                }
 
-            flyToHandler.easeFunc(k, scale, centerFactor, pointAtOffset);
-
-            if (this.terrain && !options.freezeElevation) this._updateElevation(k);
-            this._applyUpdatedTransform(tr);
-            this._fireMoveEvents(eventData);
-        }, () => {
-            if (this.terrain && options.freezeElevation) this._finalizeElevation();
-            this._afterEase(eventData);
-        }, options);
+                frame = flyToMotion.easeFunc(frame, context, k, scale, centerFactor, pointAtOffset);
+                this.applyUpdatedState(elevationHandler.easeFunc(frame, k));
+            },
+            onFinish: () => this._finishAnimationElevation(options.freezeElevation)
+        }, {
+            duration: options.animate === false ? 0 : options.duration,
+            easing: options.easing,
+            axes: {zoom: true, rotate: rotating, pitch: pitching, roll: rolling},
+            eventData
+        });
 
         return this;
     }
 
-    isEasing() {
-        return !!this._easeFrameId;
-    }
-
-    /**
-     * Stops any animated transition underway.
-     */
+    /** Ends the running animation where it is, firing its end events. */
     stop(): this {
-        return this._stop();
-    }
-
-    _stop(allowGestures?: boolean, easeId?: string): this {
-        if (this._easeFrameId) {
-            this._cancelRenderFrame(this._easeFrameId);
-            delete this._easeFrameId;
-            delete this._onEaseFrame;
-        }
-
-        if (this._onEaseEnd) {
-            // The _onEaseEnd function might emit events which trigger new
-            // animation, which sets a new _onEaseEnd. Ensure we don't delete
-            // it unintentionally.
-            const onEaseEnd = this._onEaseEnd;
-            delete this._onEaseEnd;
-            onEaseEnd.call(this, easeId);
-        }
-        if (!allowGestures) {
-            this.handlers?.stop(false);
-        }
+        this._scheduler.interrupt();
         return this;
     }
-
-    _ease(frame: (_: number) => void,
-        finish: () => void,
-        options: {
-            animate?: boolean;
-            duration?: number;
-            easing?: (_: number) => number;
-        }) {
-        if (options.animate === false || options.duration === 0) {
-            frame(1);
-            finish();
-        } else {
-            this._easeStart = now();
-            this._easeOptions = options;
-            this._onEaseFrame = frame;
-            this._onEaseEnd = finish;
-            this._easeFrameId = this._requestRenderFrame(this._renderFrameCallback);
-        }
-    }
-
-    // Callback for map._requestRenderFrame
-    _renderFrameCallback = () => {
-        const t = Math.min((now() - this._easeStart) / this._easeOptions.duration, 1);
-        this._onEaseFrame(this._easeOptions.easing(t));
-
-        // if _stop is called during _onEaseFrame from _fireMoveEvents we should avoid a new _requestRenderFrame, checking it by ensuring _easeFrameId was not deleted
-        if (t < 1 && this._easeFrameId) {
-            this._easeFrameId = this._requestRenderFrame(this._renderFrameCallback);
-        } else {
-            this.stop();
-        }
-    };
 
     // convert bearing so that it's numerically close to the current one so that it interpolates properly
-    _normalizeBearing(bearing: number, currentBearing: number) {
+    _normalizeBearing(bearing: number, currentBearing: number): number {
         bearing = wrap(bearing, -180, 180);
         const diff = Math.abs(bearing - currentBearing);
         if (Math.abs(bearing - 360 - currentBearing) < diff) bearing -= 360;
@@ -1648,18 +1599,80 @@ export abstract class Camera extends Evented {
         return bearing;
     }
 
-    /**
-     * Gets the elevation at a given location, in meters above sea level.
-     * Returns null if terrain is not enabled.
-     * If terrain is enabled with some exaggeration value, the value returned here will be reflective of (multiplied by) that exaggeration value.
-     * This method should be used for proper positioning of custom 3d objects, as explained [here](https://maplibre.org/maplibre-gl-js/docs/examples/adding-3d-models-using-threejs-on-terrain/)
-     * @param lngLatLike - [x,y] or LngLat coordinates of the location
-     * @returns elevation in meters
-     */
-    queryTerrainElevation(lngLatLike: LngLatLike): number | null {
-        if (!this.terrain) {
-            return null;
-        }
-        return this.terrain.getElevationForLngLat(LngLat.convert(lngLatLike), this.transform);
+    isMoving(): boolean {
+        return this._scheduler.isMoving();
     }
+
+    isZooming(): boolean {
+        return this._scheduler.isMovingAxis('zoom');
+    }
+
+    isRotating(): boolean {
+        return this._scheduler.isMovingAxis('rotate');
+    }
+
+    isPitching(): boolean {
+        return this._scheduler.isMovingAxis('pitch');
+    }
+
+    isRolling(): boolean {
+        return this._scheduler.isMovingAxis('roll');
+    }
+}
+
+/**
+ * Zooms and moves the camera so the pivot is at its screen point and distance, or as close to the distance as the zoom limits allow.
+ * Returns false where no zoom gives the distance, which is where the camera would have to go below the ground.
+ *
+ * The distance grows with the span of the view, in a straight line on mercator and nearly so on the globe,
+ * so the span is found with the secant method.
+ */
+function holdPivot(view: CameraViewState, context: CameraContext, pivot: RotationPivot): CameraViewState | null {
+    let span = 1;
+    let placed = placePivot(view, context, pivot);
+    let nextSpan = pivot.distance / placed.distance;
+    for (let i = 0; i < MAX_PIVOT_ZOOM_CORRECTIONS && !isAtDistance(placed.distance, pivot); i++) {
+        if (!Number.isFinite(nextSpan) || nextSpan <= 0) return null;
+        const zoom = placed.state.zoom;
+        const zoomed = setZoom(placed.state, context, zoom + scaleZoom(span / nextSpan));
+        const reachedSpan = span * zoomScale(zoom - zoomed.zoom);
+        if (reachedSpan === span) return zoomed;
+        const reached = placePivot(zoomed, context, pivot);
+        nextSpan = reachedSpan + (pivot.distance - reached.distance) * (reachedSpan - span) / (reached.distance - placed.distance);
+        span = reachedSpan;
+        placed = reached;
+    }
+    return isAtDistance(placed.distance, pivot) ? placed.state : null;
+}
+
+/** Moves the camera so the pivot is at its screen point, and returns it with the pivot's distance from it. */
+function placePivot(view: CameraViewState, context: CameraContext, pivot: RotationPivot): {state: CameraViewState; distance: number} {
+    const placed = getCameraSolver(context).setLocationAtPoint(view, context, pivot.location, pivot.point, pivot.elevation);
+    return {state: placed, distance: distanceFromCamera(projectCamera(placed, context), context.worldCoordinateHelper, pivot.location, pivot.elevation)};
+}
+
+function isAtDistance(distance: number, pivot: RotationPivot): boolean {
+    return Math.abs(distance / pivot.distance - 1) < PIVOT_DISTANCE_TOLERANCE;
+}
+
+/** Whether the ground under the pivot's screen point is the pivot, which the edge of the map or a pole of the globe can prevent. A pivot on terrain is not checked. */
+function isAtScreenPoint(projectedCamera: ProjectedCamera, worldCoordinateHelper: WorldCoordinateHelper, pivot: RotationPivot): boolean {
+    if (pivot.elevation !== undefined) return true;
+    const offset = vec3.distance(positionOf(getCameraMath(projectedCamera).screenPointToLocation(projectedCamera, worldCoordinateHelper, pivot.point), 0), positionOf(pivot.location, 0));
+    return offset < pivot.distance * PIVOT_POINT_TOLERANCE;
+}
+
+function isBelowHorizon(projectedCamera: ProjectedCamera, worldCoordinateHelper: WorldCoordinateHelper, point: Point): boolean {
+    return getCameraMath(projectedCamera).isPointOnMapSurface(projectedCamera, worldCoordinateHelper, new Point(point.x, point.y - PIVOT_HORIZON_MARGIN_PX));
+}
+
+/** Returns the straight-line distance in meters from the camera to a location, at the center's elevation unless it has its own. */
+function distanceFromCamera(projectedCamera: ProjectedCamera, worldCoordinateHelper: WorldCoordinateHelper, location: LngLat, elevation: number = projectedCamera.elevation): number {
+    return vec3.distance(positionOf(getCameraMath(projectedCamera).getCameraLngLat(projectedCamera, worldCoordinateHelper), getCameraMath(projectedCamera).getCameraAltitude(projectedCamera)), positionOf(location, elevation));
+}
+
+/** Returns the position of a location in meters from the center of the earth. */
+function positionOf(location: LngLat, elevation: number): vec3 {
+    const position = angularCoordinatesToSurfaceVector(location);
+    return vec3.scale(position, position, earthRadius + elevation);
 }

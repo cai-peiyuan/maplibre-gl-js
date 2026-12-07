@@ -1,14 +1,12 @@
 import {describe, beforeEach, test, expect, vi} from 'vitest';
-import {extend} from '../../util/util';
-import {Map} from '../map';
-import {DOM} from '../../util/dom';
-import simulate from '../../../test/unit/lib/simulate_interaction';
-import * as timeControl from '../../util/time_control';
-
-import {beforeMapTest} from '../../util/test/util';
+import {Map} from '../map.ts';
+import {DOM} from '../../util/dom.ts';
+import simulate from '../../../test/unit/lib/simulate_interaction.ts';
+import * as timeControl from '../../util/time_control.ts';
+import {beforeMapTest} from '../../util/test/util.ts';
 
 function createMap(options?) {
-    return new Map(extend({container: DOM.create('div', '', window.document.body)}, options));
+    return new Map({container: DOM.create('div', '', window.document.body), ...options});
 }
 
 beforeEach(() => {
@@ -275,6 +273,30 @@ describe('drag rotate', () => {
         map.remove();
     });
 
+    test('DragRotateHandler turns the same way above the center as below it if given around: \'center\' and movement: \'linear\'', () => {
+        const map = createMap({dragRotate: {around: 'center', movement: 'linear'}});
+
+        simulate.mousedown(map.getCanvas(), {buttons: 2, button: 2, clientX: 0, clientY: 50});
+        simulate.mousemove(map.getCanvas(), {buttons: 2, clientX: 10, clientY: 50});
+        map._renderTaskQueue.run();
+
+        expect(map.getBearing()).toBeCloseTo(8);
+
+        map.remove();
+    });
+
+    test('DragRotateHandler turns the other way above the center if given around: \'center\' and movement: \'circular\' with aroundCenter: false', () => {
+        const map = createMap({aroundCenter: false, dragRotate: {around: 'center', movement: 'circular'}});
+
+        simulate.mousedown(map.getCanvas(), {buttons: 2, button: 2, clientX: 0, clientY: 50});
+        simulate.mousemove(map.getCanvas(), {buttons: 2, clientX: 10, clientY: 50});
+        map._renderTaskQueue.run();
+
+        expect(map.getBearing()).toBeCloseTo(-8);
+
+        map.remove();
+    });
+
     test('DragRotateHandler does not rotate or pitch when disabled', () => {
         const map = createMap();
 
@@ -495,6 +517,22 @@ describe('drag rotate', () => {
         map.remove();
     });
 
+    test('DragRotateHandler keeps rotating after the bearing is set programmatically during the drag', () => {
+        const map = createMap({dragRotate: {around: 'center', movement: 'linear'}});
+
+        simulate.mousedown(map.getCanvas(), {buttons: 2, button: 2, clientX: 0, clientY: 50});
+        simulate.mousemove(map.getCanvas(), {buttons: 2, clientX: 10, clientY: 50});
+        map._renderTaskQueue.run();
+
+        map.setBearing(40);
+        simulate.mousemove(map.getCanvas(), {buttons: 2, clientX: 20, clientY: 50});
+        map._renderTaskQueue.run();
+
+        expect(map.getBearing()).toBeCloseTo(48);
+
+        map.remove();
+    });
+
     test('DragRotateHandler ends rotation if the window blurs (#3389)', () => {
         const map = createMap();
 
@@ -523,7 +561,7 @@ describe('drag rotate', () => {
 
     test('DragRotateHandler requests a new render frame after each mousemove event', () => {
         const map = createMap();
-        const requestRenderFrame = vi.spyOn(map.handlers, '_requestFrame');
+        const requestRenderFrame = vi.spyOn(map, '_requestRenderFrame');
 
         // Prevent inertial rotation.
         vi.spyOn(timeControl, 'now').mockReturnValue(0);
@@ -570,8 +608,8 @@ describe('drag rotate', () => {
         expect(rotateend).toHaveBeenCalledTimes(0);
 
         // simulates another handler taking over
-        // simulate a scroll zoom
-        simulate.wheel(map.getCanvas(), {type: 'wheel', deltaY: -simulate.magicWheelZoomDelta});
+        // simulate scroll zoom
+        simulate.wheel(map.getCanvas(), {deltaY: -simulate.magicWheelZoomDelta});
         map._renderTaskQueue.run();
         expect(rotatestart).toHaveBeenCalledTimes(1);
         expect(rotate).toHaveBeenCalledTimes(1);
@@ -736,7 +774,7 @@ describe('drag rotate', () => {
     test('DragRotateHandler does not begin a drag if preventDefault is called on the mousedown event', () => {
         const map = createMap();
 
-        map.on('mousedown', e => e.preventDefault());
+        map.on('mousedown', e => { e.preventDefault(); });
 
         const rotatestart = vi.fn();
         const rotate      = vi.fn();

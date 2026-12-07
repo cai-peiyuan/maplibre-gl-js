@@ -10,11 +10,10 @@ import Point from '@mapbox/point-geometry';
  * @param y2 - the bottom edge of the box
  * @returns lines
  */
-export function clipLine(lines: Array<Array<Point>>, x1: number, y1: number, x2: number, y2: number): Array<Array<Point>> {
-    const clippedLines: Array<Array<Point>> = [];
+export function clipLine(lines: Point[][], x1: number, y1: number, x2: number, y2: number): Point[][] {
+    const clippedLines: Point[][] = [];
 
-    for (let l = 0; l < lines.length; l++) {
-        const line = lines[l];
+    for (const line of lines) {
         let clippedLine: Point[] | undefined;
 
         for (let i = 0; i < line.length - 1; i++) {
@@ -153,12 +152,12 @@ function clipLineInternal(line: Point[], start: number, end: number, axis: AxisT
 
         if (pos1 < start) {
             // ---|-->  | (line enters the clip region from the left)
-            if (pos2 > start) {
+            if (pos2 >= start) {
                 slice.push(intersectionPoint(p1, p2, start));
             }
         } else if (pos1 > end) {
             // |  <--|--- (line enters the clip region from the right)
-            if (pos2 < end) {
+            if (pos2 <= end) {
                 slice.push(intersectionPoint(p1, p2, end));
             }
         } else {

@@ -1,10 +1,10 @@
-import type {WorkerTile} from './worker_tile';
-import {type ExpiryData} from '../util/ajax';
+import type {ExpiryData} from '../util/ajax.ts';
+import type {WorkerTile} from './worker_tile.ts';
 
 export type ParsingState = {
-    rawData: ArrayBufferLike;
+    rawData: ArrayBuffer;
     cacheControl?: ExpiryData;
-    resourceTiming?: any;
+    resourceTiming?: {resourceTiming?: PerformanceResourceTiming[]};
 };
 
 export class WorkerTileState {
@@ -27,18 +27,15 @@ export class WorkerTileState {
         delete this.loading[uid];
     }
 
+    getParsing(uid: string | number): ParsingState | undefined {
+        return this.parsing[uid];
+    }
+
     setParsing(uid: string | number, state: ParsingState): void {
         this.parsing[uid] = state;
     }
 
-    consumeParsing(uid: string | number): ParsingState | undefined {
-        const state = this.parsing[uid];
-        if (!state) return undefined;
-        delete this.parsing[uid];
-        return state;
-    }
-
-    clearParsing(uid: string | number): void {
+    removeParsing(uid: string | number): void {
         delete this.parsing[uid];
     }
 

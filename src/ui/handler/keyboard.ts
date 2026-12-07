@@ -1,7 +1,7 @@
-import {type Handler} from '../handler_manager';
-import type {Map} from '../map';
-import {TransformProvider} from './transform-provider';
-import {evaluateZoomSnap} from '../../util/util';
+import {evaluateZoomSnap} from '../../util/util.ts';
+
+import type {Handler, HandlerResult} from '../handler_manager.ts';
+import type {Camera} from '../camera.ts';
 
 const defaultOptions = {
     panStep: 100,
@@ -26,7 +26,7 @@ const defaultOptions = {
  * @group Handlers
  */
 export class KeyboardHandler implements Handler {
-    _tr: TransformProvider;
+    _camera: Camera;
     _enabled: boolean;
     _active: boolean;
     _panStep: number;
@@ -35,8 +35,8 @@ export class KeyboardHandler implements Handler {
     _rotationDisabled: boolean;
 
     /** @internal */
-    constructor(map: Map) {
-        this._tr = new TransformProvider(map);
+    constructor(camera: Camera) {
+        this._camera = camera;
         const stepOptions = defaultOptions;
         this._panStep = stepOptions.panStep;
         this._bearingStep = stepOptions.bearingStep;
@@ -44,11 +44,11 @@ export class KeyboardHandler implements Handler {
         this._rotationDisabled = false;
     }
 
-    reset() {
+    reset(): void {
         this._active = false;
     }
 
-    keydown(e: KeyboardEvent) {
+    keydown(e: KeyboardEvent): HandlerResult | void {
         if (e.altKey || e.ctrlKey || e.metaKey) return;
 
         let zoomDir = 0;
@@ -116,20 +116,18 @@ export class KeyboardHandler implements Handler {
             pitchDir = 0;
         }
 
+        const {zoom, bearing, pitch, center} = this._camera.proposedProjectedCamera;
         return {
-            cameraAnimation: (map: Map) => {
-                const tr = this._tr;
-                map.easeTo({
-                    duration: 300,
-                    easeId: 'keyboardHandler',
-                    easing: easeOut,
+            easeTo: {
+                duration: 300,
+                easeId: 'keyboardHandler',
+                easing: easeOut,
 
-                    zoom: zoomDir ? evaluateZoomSnap(tr.zoom + zoomDir * (e.shiftKey ? 2 : 1), map.getZoomSnap()) : tr.zoom,
-                    bearing: tr.bearing + bearingDir * this._bearingStep,
-                    pitch: tr.pitch + pitchDir * this._pitchStep,
-                    offset: [-xDir * this._panStep, -yDir * this._panStep],
-                    center: tr.center
-                }, {originalEvent: e});
+                zoom: zoomDir ? evaluateZoomSnap(zoom + zoomDir * (e.shiftKey ? 2 : 1), this._camera.getZoomSnap()) : zoom,
+                bearing: bearing + bearingDir * this._bearingStep,
+                pitch: pitch + pitchDir * this._pitchStep,
+                offset: [-xDir * this._panStep, -yDir * this._panStep],
+                center: {lng: center.lng, lat: center.lat}
             }
         };
     }
@@ -142,7 +140,7 @@ export class KeyboardHandler implements Handler {
      * map.keyboard.enable();
      * ```
      */
-    enable() {
+    enable(): void {
         this._enabled = true;
     }
 
@@ -154,7 +152,7 @@ export class KeyboardHandler implements Handler {
      * map.keyboard.disable();
      * ```
      */
-    disable() {
+    disable(): void {
         this._enabled = false;
         this.reset();
     }
@@ -166,7 +164,7 @@ export class KeyboardHandler implements Handler {
      * @returns `true` if the "keyboard rotate and zoom"
      * interaction is enabled.
      */
-    isEnabled() {
+    isEnabled(): boolean {
         return this._enabled;
     }
 
@@ -177,7 +175,7 @@ export class KeyboardHandler implements Handler {
      * @returns `true` if the handler is enabled and has detected the
      * start of a zoom/rotate gesture.
      */
-    isActive() {
+    isActive(): boolean {
         return this._active;
     }
 
@@ -190,7 +188,7 @@ export class KeyboardHandler implements Handler {
      * map.keyboard.disableRotation();
      * ```
      */
-    disableRotation() {
+    disableRotation(): void {
         this._rotationDisabled = true;
     }
 
@@ -203,7 +201,7 @@ export class KeyboardHandler implements Handler {
      * map.keyboard.enableRotation();
      * ```
      */
-    enableRotation() {
+    enableRotation(): void {
         this._rotationDisabled = false;
     }
 }

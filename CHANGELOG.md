@@ -5,42 +5,933 @@
 ### 🐞 Bug fixes
 - _...Add new stuff here..._
 
+## 6.21.0
+
+### ✨ Features and improvements
+
+- Support `pitch` and `bearing` in layer filter expressions ([#9145](https://github.com/maplibre/maplibre-gl-js/pull/9145)) (by [@HarelM](https://github.com/HarelM))
+- Support `fill-rounded-corner-distance` for rounded corners in fill layers ([#9157](https://github.com/maplibre/maplibre-gl-js/pull/9157)) (by [@Hamza-73](https://github.com/Hamza-73))
+- Speed up loading of tiles with large line, fill or circle layers ([#9110](https://github.com/maplibre/maplibre-gl-js/pull/9110)) (by [@DoFabien](https://github.com/DoFabien))
+
+### 🐞 Bug fixes
+
+- Fire `load` and `idle` when the last tiles answer 404 ([#9198](https://github.com/maplibre/maplibre-gl-js/pull/9198)) (by [@arjxn-py](https://github.com/arjxn-py))
+- Restore a style that was still loading when the WebGL context was lost ([#9107](https://github.com/maplibre/maplibre-gl-js/pull/9107)) (by [@Syogo-Suganoya](https://github.com/Syogo-Suganoya))
+- Name the glyph range URL when its response can't be parsed ([#9206](https://github.com/maplibre/maplibre-gl-js/pull/9206)) (by [@KhadeerBasha1232](https://github.com/KhadeerBasha1232))
+- Return MLT int64 and uint64 properties as numbers ([#9205](https://github.com/maplibre/maplibre-gl-js/pull/9205)) (by [@zarechnyy](https://github.com/zarechnyy))
+- Fix the camera going into the terrain on a globe and in `vertical-perspective` ([#8719](https://github.com/maplibre/maplibre-gl-js/pull/8719)) (by [@johncarmack1984](https://github.com/johncarmack1984))
+- Fill gaps with cached parent tiles while zooming out ([#9090](https://github.com/maplibre/maplibre-gl-js/pull/9090)) (by [@hambro](https://github.com/hambro))
+- Restore `position` and `error` data on `GeolocateControl` events ([#9181](https://github.com/maplibre/maplibre-gl-js/pull/9181)) (by [@tm-333](https://github.com/tm-333))
+- Evaluate `queryRenderedFeatures` paint and layout with feature geometry ([#9139](https://github.com/maplibre/maplibre-gl-js/pull/9139)) (by [@mvanhorn](https://github.com/mvanhorn))
+- Keep and merge all parts of MultiLineStrings for line labels ([#9104](https://github.com/maplibre/maplibre-gl-js/pull/9104)) (by [@ciscorn](https://github.com/ciscorn))
+- Export `TextFit` as a string literal union ([#9193](https://github.com/maplibre/maplibre-gl-js/pull/9193)) (by [@KhadeerBasha1232](https://github.com/KhadeerBasha1232))
+- Exit fullscreen when `FullscreenControl` is removed while the map is fullscreen ([#9101](https://github.com/maplibre/maplibre-gl-js/pull/9101)) (by [@KhadeerBasha1232](https://github.com/KhadeerBasha1232))
+- Fix a map removed after a WebGL context loss staying in memory ([#9175](https://github.com/maplibre/maplibre-gl-js/pull/9175)) (by [@apierini-source](https://github.com/apierini-source))
+- Export `ResourceType` as a string literal union ([#9123](https://github.com/maplibre/maplibre-gl-js/pull/9123)) (by [@Goldloli](https://github.com/Goldloli))
+- Keep `getStyle().light` in sync after `setLight` ([#9142](https://github.com/maplibre/maplibre-gl-js/pull/9142)) (by [@Yasser-Ameur](https://github.com/Yasser-Ameur))
+- Fix a tile failing to load when a data-driven `line-dasharray` falls back to its default ([#9121](https://github.com/maplibre/maplibre-gl-js/pull/9121)) (by [@Jamarlli](https://github.com/Jamarlli))
+- Stop a tile reload timer from keeping a removed map alive ([#8969](https://github.com/maplibre/maplibre-gl-js/pull/8969)) (by [@lazerg](https://github.com/lazerg))
+- Fix `updateData` throwing and leaving tiles stale when a feature has no coordinates ([#9138](https://github.com/maplibre/maplibre-gl-js/pull/9138)) (by [@HEOJUNFO](https://github.com/HEOJUNFO))
+- Update `NavigationControl` zoom buttons when `setMinZoom` or `setMaxZoom` changes the zoom limits ([#9100](https://github.com/maplibre/maplibre-gl-js/pull/9100)) (by [@KhadeerBasha1232](https://github.com/KhadeerBasha1232))
+- Fix `["id"]` filters not matching string ids promoted with `promoteId` on GeoJSON sources ([#8900](https://github.com/maplibre/maplibre-gl-js/pull/8900)) (by [@architpai](https://github.com/architpai))
+- Align the mercator sky horizon with the ground at high zoom ([#9159](https://github.com/maplibre/maplibre-gl-js/pull/9159)) (by [@birkskyum](https://github.com/birkskyum))
+- Draw terrain fog only once ([#9141](https://github.com/maplibre/maplibre-gl-js/pull/9141)) (by [@birkskyum](https://github.com/birkskyum))
+
+## 6.20.0
+
+### ✨ Features and improvements
+
+- Add the remaining W3C blend modes to `*-layer-blend` ([#9143](https://github.com/maplibre/maplibre-gl-js/pull/9143)) (by [@jo-chemla](https://github.com/jo-chemla))
+- Improve sanitization of attribution and tileJSON ([#9128](https://github.com/maplibre/maplibre-gl-js/pull/9128)) (by [@HarelM](https://github.com/HarelM))
+- Make `fill-extrusion-opacity` data-driven ([#9109](https://github.com/maplibre/maplibre-gl-js/pull/9109)) (by [@birkskyum](https://github.com/birkskyum))
+- Performance: look up shader programs without building a key string ([#9087](https://github.com/maplibre/maplibre-gl-js/pull/9087)) (by [@birkskyum](https://github.com/birkskyum))
+
+### 🐞 Bug fixes
+
+- Fix broken SDF icon rendering when using text with images fitted inside an SDF icon ([#9099](https://github.com/maplibre/maplibre-gl-js/pull/9099)) (by [@kubapelc](https://github.com/kubapelc))
+- Fix iOS bug related to click not firing due to preventDefault call ([#9146](https://github.com/maplibre/maplibre-gl-js/pull/9146)) (by [@HarelM](https://github.com/HarelM))
+- Fix `vertical-perspective` going blank and jagged above zoom 16 ([#9126](https://github.com/maplibre/maplibre-gl-js/pull/9126)) (by [@birkskyum](https://github.com/birkskyum))
+- Fix localIdeographFontFamily fallback for custom font stacks ([#9086](https://github.com/maplibre/maplibre-gl-js/pull/9086)) (by [@JBurkinshaw](https://github.com/JBurkinshaw))
+- Space dashes evenly along `line-offset` lines ([#9094](https://github.com/maplibre/maplibre-gl-js/pull/9094)) (by [@KhadeerBasha1232](https://github.com/KhadeerBasha1232))
+- Keep line labels readable when an overscaled tile holds more than 65535 glyphs ([#9082](https://github.com/maplibre/maplibre-gl-js/pull/9082)) (by [@Syogo-Suganoya](https://github.com/Syogo-Suganoya))
+- Stop drawing and counting clusters on the antimeridian twice (geojson-vt 7.0.1) ([#9080](https://github.com/maplibre/maplibre-gl-js/pull/9080)) (by [@birkskyum](https://github.com/birkskyum))
+- Stop moving markers and popups to a world copy on maps without world copies ([#9091](https://github.com/maplibre/maplibre-gl-js/pull/9091)) (by [@zfonsi](https://github.com/zfonsi))
+- Keep `line-offset` lines from folding back at sharp corners ([#9092](https://github.com/maplibre/maplibre-gl-js/pull/9092)) (by [@KhadeerBasha1232](https://github.com/KhadeerBasha1232))
+
+## 6.19.0
+
+### ✨ Features and improvements
+
+- Add `oklab()` colors and the `interpolate-oklab` expression ([#9051](https://github.com/maplibre/maplibre-gl-js/pull/9051)) (by [@johncarmack1984](https://github.com/johncarmack1984))
+- Add `oklch()` colors and the `interpolate-oklch` expression ([#9011](https://github.com/maplibre/maplibre-gl-js/pull/9011)) (by [@johncarmack1984](https://github.com/johncarmack1984))
+- Pan on Ctrl + drag when dragRotate is disabled ([#9038](https://github.com/maplibre/maplibre-gl-js/pull/9038)) (by [@rowmanempire](https://github.com/rowmanempire))
+- Add `setTrustedTypesPolicy` for pages that enforce Trusted Types ([#9068](https://github.com/maplibre/maplibre-gl-js/pull/9068)) (by [@birkskyum](https://github.com/birkskyum))
+- Add `getTransformRequest` to go with `setTransformRequest` ([#9048](https://github.com/maplibre/maplibre-gl-js/pull/9048)) (by [@Syogo-Suganoya](https://github.com/Syogo-Suganoya))
+- Consolidate the camera's state into one place, kept in a Zustand store, and remove the internal `Transform` classes ([#8694](https://github.com/maplibre/maplibre-gl-js/issues/8694)) (by [@HarelM](https://github.com/HarelM))
+- Speed up tile selection with terrain by caching each tile's minimum and maximum elevation ([#9050](https://github.com/maplibre/maplibre-gl-js/pull/9050)) (by [@birkskyum](https://github.com/birkskyum))
+- Docs: update and add content to mapbox migration guide ([#9057](https://github.com/maplibre/maplibre-gl-js/pull/9057)) (by [@mizmay](https://github.com/mizmay))
+
+### 🐞 Bug fixes
+
+- Fix adding a layer whose inline source holds a DOM element such as a canvas ([#9047](https://github.com/maplibre/maplibre-gl-js/pull/9047)) (by [@Syogo-Suganoya](https://github.com/Syogo-Suganoya))
+- Fix `variable-anchor` text with `text-overlap: always` showing through the globe ([#9049](https://github.com/maplibre/maplibre-gl-js/pull/9049)) (by [@michal-pomirski-airspace-intelligence](https://github.com/michal-pomirski-airspace-intelligence))
+- Fix `setMaxBounds` throwing when the longitude bounds span 360 degrees ([#9022](https://github.com/maplibre/maplibre-gl-js/pull/9022)) (by [@lazerg](https://github.com/lazerg))
+- Draw the text halo in a separate pass for cursive scripts ([#9009](https://github.com/maplibre/maplibre-gl-js/pull/9009)) (by [@JROtto5](https://github.com/JROtto5))
+- Fix a pitch drag jumping when terrain is turned off during the drag ([#9036](https://github.com/maplibre/maplibre-gl-js/pull/9036)) (by [@HarelM](https://github.com/HarelM))
+- Keep the target zoom of a camera animation when the projection changes to globe during it ([#9052](https://github.com/maplibre/maplibre-gl-js/pull/9052)) (by [@HarelM](https://github.com/HarelM))
+
+## 6.18.0
+
+### ✨ Features and improvements
+
+- Add `raster-layer-blend` support ([#8986](https://github.com/maplibre/maplibre-gl-js/pull/8986)) (by [@birkskyum](https://github.com/birkskyum))
+- Add `{line,fill}-layer-blend` support ([#8073](https://github.com/maplibre/maplibre-gl-js/pull/8073)) (by [@CommanderStorm](https://github.com/CommanderStorm))
+- Change rotation inertia to match maplibre-native ([#8970](https://github.com/maplibre/maplibre-gl-js/pull/8970)) (by [@HarelM](https://github.com/HarelM))
+- Speed up loading of tiles whose layers list the same feature ids twice in ascending order ([#8965](https://github.com/maplibre/maplibre-gl-js/pull/8965)) (by [@DoFabien](https://github.com/DoFabien))
+- Improve search descriptions for three map examples ([#9002](https://github.com/maplibre/maplibre-gl-js/pull/9002)) (by [@Harshinit01312](https://github.com/Harshinit01312))
+
+### 🐞 Bug fixes
+
+- Fix glitches between consecutive `-layer-opacity` or `-layer-blend` layers on Intel Gen12 with Mesa 24.3 to 25.3.1 ([#9006](https://github.com/maplibre/maplibre-gl-js/pull/9006)) (by [@gravitystorm](https://github.com/gravitystorm))
+- Fire move and zoom events from setMaxBounds when the new bounds change the camera ([#8998](https://github.com/maplibre/maplibre-gl-js/pull/8998)) (by [@kkokkojeong](https://github.com/kkokkojeong))
+- Scale an icon fitted to its text by icon-size without growing the padding ([#8952](https://github.com/maplibre/maplibre-gl-js/pull/8952)) (by [@Syogo-Suganoya](https://github.com/Syogo-Suganoya))
+- Fix queryRenderedFeatures missing fill-extrusion walls and roofs on the globe ([#8926](https://github.com/maplibre/maplibre-gl-js/pull/8926)) (by [@mfaeezshabbir](https://github.com/mfaeezshabbir))
+- Fix map jumping when dragging or zooming above or below the identity projection ([#8964](https://github.com/maplibre/maplibre-gl-js/pull/8964)) (by [@birkskyum](https://github.com/birkskyum))
+
+
+## 6.17.0
+
+### ✨ Features and improvements
+
+- Add experimental `sparse` vector source option so a missing tile is sliced from an ancestor ([#8335](https://github.com/maplibre/maplibre-gl-js/pull/8335)) (by [@johncarmack1984](https://github.com/johncarmack1984))
+
+### 🐞 Bug fixes
+
+- Fix a layer added with addLayer drawing nothing beyond its source's `maxzoom` ([#8919](https://github.com/maplibre/maplibre-gl-js/pull/8919)) (by [@igor-suhorukov](https://github.com/igor-suhorukov))
+- Keep offset line labels in order where the line doubles back ([#8892](https://github.com/maplibre/maplibre-gl-js/pull/8892)) (by [@Syogo-Suganoya](https://github.com/Syogo-Suganoya))
+- Fix camera movement bugs by using task scheduling ([#8961](https://github.com/maplibre/maplibre-gl-js/pull/8961)) (by [@HarelM](https://github.com/HarelM))
+- Fix map not loading from a file or in a sandboxed iframe ([#8912](https://github.com/maplibre/maplibre-gl-js/pull/8912)) (by [@birkskyum](https://github.com/birkskyum))
+- Fix symbol text and icons not rendering on iOS 15 due to an ANGLE shader compiler bug ([#8840](https://github.com/maplibre/maplibre-gl-js/issues/8840)) (by [@peter-alexander](https://github.com/peter-alexander))
+
+## 6.16.0
+
+### ✨ Features and improvements
+
+- Allow `Map#setMaxBounds` to constrain one geographic axis without constraining the other ([#6148](https://github.com/maplibre/maplibre-gl-js/issues/6148)) (by [@erenbati](https://github.com/erenbati))
+- Allow calling `new Map({ transformStyle: { ... }})` to provide a style transformation function similar to the same option in `setStyle` ([#8786](https://github.com/maplibre/maplibre-gl-js/pull/8786)) (by [@hiddewie](https://github.com/hiddewie))
+- Add accept headers for MLT according to the current capabilities ([#7483](https://github.com/maplibre/maplibre-gl-js/pull/7483)) (by [@CommanderStorm](https://github.com/CommanderStorm))
+
+### 🐞 Bug fixes
+
+- Fix expired vector tiles erroring on their next reload, e.g. after `setFilter()`, when the server returns an unchanged ETag ([#8771](https://github.com/maplibre/maplibre-gl-js/pull/8771)) (by [@DoFabien](https://github.com/DoFabien))
+- Fix `GeoJSONSource.getBounds` throwing when a feature has a `null` geometry ([#8814](https://github.com/maplibre/maplibre-gl-js/pull/8814)) (by [@sebxt](https://github.com/sebxt))
+- Fix characters covered by `font-faces` switching to glyphs from the glyphs URL once their PBF range is downloaded ([#8490](https://github.com/maplibre/maplibre-gl-js/pull/8490)) (by [@NEKOYASAN](https://github.com/NEKOYASAN))
+- Fix the map shrinking to a single stretched pixel for good when it resizes after the WebGL context is lost but before `webglcontextlost` fires, e.g. when a mobile browser returns from the background ([#8837](https://github.com/maplibre/maplibre-gl-js/issues/8837)) (by [@lazerg](https://github.com/lazerg))
+- Fix `TypeError: Cannot read properties of undefined (reading '0')` when drawing a line layer with a constant `line-dasharray` whose dash positions were never set ([#8846](https://github.com/maplibre/maplibre-gl-js/issues/8846)) (by [@yulman2207](https://github.com/yulman2207))
+- Fix `GeoJSONSource.updateData` applying a queued update to a feature that a later call adds again ([#8804](https://github.com/maplibre/maplibre-gl-js/issues/8804)) (by [@architpai](https://github.com/architpai))
+- Fix images added with `addImage`, e.g. from `styleimagemissing`, not showing in tiles that were reloaded after the map was panned across 180° ([#8858](https://github.com/maplibre/maplibre-gl-js/pull/8858)) (by [@birkskyum](https://github.com/birkskyum))
+- Fix maps that stop loading after iOS shuts down their background workers to save memory ([#8461](https://github.com/maplibre/maplibre-gl-js/issues/8461), [#8491](https://github.com/maplibre/maplibre-gl-js/pull/8491)) (by [@lucaswoj](https://github.com/lucaswoj), [@ingalls](https://github.com/ingalls), and [@HarelM](https://github.com/HarelM))
+- Fix vector tiles past the source's maxzoom failing to load when slicing leaves a one-point line ([#8681](https://github.com/maplibre/maplibre-gl-js/issues/8681)) (by [@johncarmack1984](https://github.com/johncarmack1984))
+- Fix terrain drawing flat at low zoom, where its tiles are at the DEM source's minzoom ([#8772](https://github.com/maplibre/maplibre-gl-js/issues/8772)) (by [@johncarmack1984](https://github.com/johncarmack1984))
+- Fix `queryRenderedFeatures` missing part of a GeoJSON polygon whose ring does not repeat its first point ([#8874](https://github.com/maplibre/maplibre-gl-js/issues/8874)) (by [@johncarmack1984](https://github.com/johncarmack1984))
+
+## 6.15.0
+
+### ✨ Features and improvements
+
+- Add `dragRotate: {around: 'pointer'}` to turn and tilt the map around the point under the pointer, and `{around: 'center', movement: 'circular' | 'linear'}`, which replaces the deprecated `aroundCenter` ([#8628](https://github.com/maplibre/maplibre-gl-js/pull/8628)) (by [@birkskyum](https://github.com/birkskyum))
+- Redraw fewer layers on terrain when a custom layer's `terrainTileRevision` or a feature state changes ([#8782](https://github.com/maplibre/maplibre-gl-js/pull/8782)) (by [@birkskyum](https://github.com/birkskyum))
+- Support the `hash` option in a projection registered with `addProjection` ([#8743](https://github.com/maplibre/maplibre-gl-js/pull/8743)) (by [@birkskyum](https://github.com/birkskyum))
+- Add experimental `addProjection`, `removeProjection`, a built-in `identity` projection and a `{bbox}` tile URL token for maps in a custom planar CRS with its own quad tile grid ([#168](https://github.com/maplibre/maplibre-gl-js/issues/168), [#5764](https://github.com/maplibre/maplibre-gl-js/issues/5764), [#8723](https://github.com/maplibre/maplibre-gl-js/pull/8723)) (by [@johncarmack1984](https://github.com/johncarmack1984))
+- Speed up tile loading by skipping point labels in the tile buffer, which the neighbouring tile draws ([#8535](https://github.com/maplibre/maplibre-gl-js/pull/8535)) (by [@cherenkov](https://github.com/cherenkov))
+- Project GeoJSON sources on a map in a registered CRS, in the workers, from a `definition` string and a projection handler ([#8736](https://github.com/maplibre/maplibre-gl-js/issues/8736), [#8738](https://github.com/maplibre/maplibre-gl-js/pull/8738)) (by [@johncarmack1984](https://github.com/johncarmack1984))
+- Support OpenType `vert` forms in vertical labels rendered with `font-faces` ([#8489](https://github.com/maplibre/maplibre-gl-js/pull/8489)) (by [@NEKOYASAN](https://github.com/NEKOYASAN))
+
+### 🐞 Bug fixes
+
+- Fix a map in a registered projection going blank when its center crosses 180° ([#8802](https://github.com/maplibre/maplibre-gl-js/pull/8802)) (by [@birkskyum](https://github.com/birkskyum))
+- Fix world projections like Equal Earth throwing and jumping when the mouse is in the space around the world ([#8803](https://github.com/maplibre/maplibre-gl-js/pull/8803)) (by [@birkskyum](https://github.com/birkskyum))
+- Work around a regression in Safari 26.6 and later where the map stops loading tiles after the page was in the background ([#8780](https://github.com/maplibre/maplibre-gl-js/pull/8780)) (by [@birkskyum](https://github.com/birkskyum))
+- Fix labels in Brahmic scripts such as Devanagari, Thai and Telugu mixing fonts or dropping letters when the style has a glyphs URL ([#8741](https://github.com/maplibre/maplibre-gl-js/issues/8741)) (by [@crackalamoo](https://github.com/crackalamoo))
+- Fix `setWorkerUrl` treating a `.cjs` fragment or query marker as a module worker URL ([#8769](https://github.com/maplibre/maplibre-gl-js/issues/8769)) (by [@Anandb71](https://github.com/Anandb71))
+- Fix the terrain not finding a tile's own DEM data when the DEM source's maxzoom is below the terrain tile zoom ([#8765](https://github.com/maplibre/maplibre-gl-js/pull/8765)) (by [@johncarmack1984](https://github.com/johncarmack1984))
+- Fix the camera dropping to sea level while the terrain under the center of a `jumpTo`, `easeTo` or `flyTo` loads ([#8549](https://github.com/maplibre/maplibre-gl-js/issues/8549)) (by [@johncarmack1984](https://github.com/johncarmack1984))
+- Fix a grid of lines along tile borders in line layers of sliced overzoomed tiles when the source tile extent is larger than 4096, by scaling the clip buffer with the extent ([#8705](https://github.com/maplibre/maplibre-gl-js/pull/8705)) (by [@tordans](https://github.com/tordans))
+- Fix the globe drag rounding its rotation to single precision ([#8784](https://github.com/maplibre/maplibre-gl-js/pull/8784)) (by [@johncarmack1984](https://github.com/johncarmack1984))
+- Fix `load` and `idle` firing before the other tiles finish loading when one tile fails ([#8785](https://github.com/maplibre/maplibre-gl-js/pull/8785)) (by [@johncarmack1984](https://github.com/johncarmack1984))
+- Avoid using `.innerHTML = …` for the Popup close icon ([#8795](https://github.com/maplibre/maplibre-gl-js/pull/8795)) (by [@k-yle](https://github.com/k-yle))
+- Fix a GeoJSON feature without coordinates staying out of the tiles after `updateData` gives it some, by updating geojson-vt to 6.3.0 ([#8797](https://github.com/maplibre/maplibre-gl-js/pull/8797)) (by [@johncarmack1984](https://github.com/johncarmack1984))
+
+## 6.14.0
+
+### ✨ Features and improvements
+
+- Allow calling `new Map({ globalState: { ... }})` and `setStyle({ globalState: ... })` to provide an initial global state for the map style, overriding the global state defaults from the style ([#7632](https://github.com/maplibre/maplibre-gl-js/issues/7632)) (by [@hiddewie](https://github.com/hiddewie))
+
+### 🐞 Bug fixes
+
+- Fix `ScaleControl` throwing when its sample points miss the globe ([#8720](https://github.com/maplibre/maplibre-gl-js/pull/8720)) (by [@SatvikMishra08](https://github.com/SatvikMishra08))
+- Fix a rendering crash when `removeFeatureState` removes a property before feature state is set ([#8715](https://github.com/maplibre/maplibre-gl-js/pull/8715)) (by [@yeomin4242](https://github.com/yeomin4242))
+- Work around blank, unresponsive maps on affected iPadOS 16 Safari devices ([#8364](https://github.com/maplibre/maplibre-gl-js/pull/8364)) (by [@samuelsmarason](https://github.com/samuelsmarason))
+- Fix circles with `circle-pitch-alignment: map` being drawn too large while the globe transitions to mercator ([#8714](https://github.com/maplibre/maplibre-gl-js/issues/8714)) (by [@heikki](https://github.com/heikki))
+- Fix `map.resize(eventData, false)` constraining the camera with the `vertical-perspective` projection ([#8695](https://github.com/maplibre/maplibre-gl-js/pull/8695)) (by [@birkskyum](https://github.com/birkskyum))
+- Fix an uncaught error when `setStyle` is called while the WebGL context is lost, since 6.12.0 ([#8693](https://github.com/maplibre/maplibre-gl-js/pull/8693)) (by [@birkskyum](https://github.com/birkskyum))
+- Fix the view sliding hundreds of meters off the center when terrain is switched on during a gesture ([#8688](https://github.com/maplibre/maplibre-gl-js/pull/8688)) (by [@johncarmack1984](https://github.com/johncarmack1984))
+- Fix the camera jumping back at the end of a pan, flick or rotation into terrain ([#8692](https://github.com/maplibre/maplibre-gl-js/pull/8692)) (by [@johncarmack1984](https://github.com/johncarmack1984))
+- Fix `flyTo` dropping the `offset` and `around` options under `prefers-reduced-motion`, so a reduced-motion fly lands at the same camera as the animated one ([#8730](https://github.com/maplibre/maplibre-gl-js/pull/8730)) (by [@maartenla](https://github.com/maartenla))
+- Fix `load` and `idle` never firing when the last tile fails with a status other than 404 ([#8733](https://github.com/maplibre/maplibre-gl-js/pull/8733)) (by [@johncarmack1984](https://github.com/johncarmack1984))
+
+## 6.13.0
+
+### ✨ Features and improvements
+
+- Let the globe center reach the poles, where it stopped at 85.05° ([#8629](https://github.com/maplibre/maplibre-gl-js/pull/8629)) (by [@birkskyum](https://github.com/birkskyum))
+- Speed up symbol layout by skipping line breaking for labels that fit on one line ([#8617](https://github.com/maplibre/maplibre-gl-js/pull/8617)) (by [@DoFabien](https://github.com/DoFabien))
+- Add experimental `CustomLayerInterface.renderToTerrainTile`, `CustomLayerInterface.terrainTileRevision` and `renderTerrainHeightMap` in the options of `prerender`, so custom layers can drape what they draw over the terrain and place objects on it on the GPU ([#8588](https://github.com/maplibre/maplibre-gl-js/pull/8588)) (by [@birkskyum](https://github.com/birkskyum))
+
+### 🐞 Bug fixes
+
+- Fix a stale cached worker crashing the map after an upgrade: the worker is self-contained again instead of importing `maplibre-gl-shared.mjs`, and its default URL carries the version as a `v` query parameter. `maplibre-gl-shared.mjs` and `maplibre-gl-shared-dev.mjs` are now empty files, kept so that existing copy steps don't fail; they are deprecated and will be removed in the next major version ([#8621](https://github.com/maplibre/maplibre-gl-js/issues/8621)) (by [@HarelM](https://github.com/HarelM))
+- Fix `globeDistanceOfLocationsPixels` returning `NaN` when two copies of the same point have a dot product slightly above 1 ([#8624](https://github.com/maplibre/maplibre-gl-js/pull/8624)) (by [@Dimononon](https://github.com/Dimononon))
+- Keep the camera above the terrain, where a scroll zoom into a mountain could take it under the surface and the zoom's end throw it kilometers up ([#8539](https://github.com/maplibre/maplibre-gl-js/issues/8539), [#8547](https://github.com/maplibre/maplibre-gl-js/pull/8547)) (by [@johncarmack1984](https://github.com/johncarmack1984))
+
+## 6.12.0
+
+### ✨ Features and improvements
+
+- Add a `zoomToUserAccuracy` option to `GeolocateControlOptions` to allow control over map zoom adjustments in line with the Geolocation Position update accuracy, while `trackUserLocation` is `true` ([#7908](https://github.com/maplibre/maplibre-gl-js/issues/7908), [#8324](https://github.com/maplibre/maplibre-gl-js/pull/8324), continues [#7909](https://github.com/maplibre/maplibre-gl-js/pull/7909)) (by [@timsluis](https://github.com/timsluis))
+- With `fill-extrusion-rounded-corner-distance` set, shade the walls of a rounded corner as one curved surface by sharing the vertex normal between walls that meet at a shallow angle, instead of one flat shade per arc segment ([#8475](https://github.com/maplibre/maplibre-gl-js/issues/8475)) (by [@clement-igonet](https://github.com/clement-igonet))
+- Speed up symbol rendering when the set of visible tiles changes, by rewriting the opacity buffers only of the symbol buckets whose labels actually changed instead of every bucket of every symbol layer ([#8434](https://github.com/maplibre/maplibre-gl-js/pull/8434)) (by [@cherenkov](https://github.com/cherenkov))
+- Add an `absolutePadding` option to `Map#cameraForBounds` and `Map#fitBounds` to treat `padding` as the map's persistent padding instead of adding it to the current one ([#8480](https://github.com/maplibre/maplibre-gl-js/issues/8480)) (by [@sargunv](https://github.com/sargunv))
+
+### 🐞 Bug fixes
+
+- Catch `CanvasSource` load errors and fire a map `error` like `ImageSource` does ([#8448](https://github.com/maplibre/maplibre-gl-js/issues/8448), [#8450](https://github.com/maplibre/maplibre-gl-js/pull/8450)) (by [@SatvikMishra08](https://github.com/SatvikMishra08))
+- Fix `GeoJSONSource` still sending its waiting updates to the worker after the source is removed ([#8585](https://github.com/maplibre/maplibre-gl-js/pull/8585)) (by [@clementperon](https://github.com/clementperon))
+- Fix `GeoJSONSource` memory growing until the page crashes when `setData` is called faster than the worker handles it ([#8585](https://github.com/maplibre/maplibre-gl-js/pull/8585)) (by [@clementperon](https://github.com/clementperon))
+- Fix the map rendering at the display rate instead of going idle over a DEM with a minimum below sea level when `centerClampedToGround` is false ([#8605](https://github.com/maplibre/maplibre-gl-js/issues/8605)) (by [@johncarmack1984](https://github.com/johncarmack1984))
+- Fix a gesture over terrain throwing the camera when the terrain under the center loads after the gesture begins or the terrain switches off before it ends ([#8548](https://github.com/maplibre/maplibre-gl-js/pull/8548)) (by [@johncarmack1984](https://github.com/johncarmack1984))
+- Fix the terrain elevation reading 0 outside the drawn tiles while the camera is below the terrain, and make that read about 40 times cheaper ([#8539](https://github.com/maplibre/maplibre-gl-js/issues/8539), [#8641](https://github.com/maplibre/maplibre-gl-js/pull/8641)) (by [@johncarmack1984](https://github.com/johncarmack1984))
+- Fix a hole around the poles of the globe in background, fill and line layers from zoom 3 ([#8638](https://github.com/maplibre/maplibre-gl-js/pull/8638)) (by [@birkskyum](https://github.com/birkskyum))
+- Fix `jumpTo`, and the setters that use it, pulling the center elevation onto the terrain when `centerClampedToGround` is false ([#8566](https://github.com/maplibre/maplibre-gl-js/issues/8566), [#8630](https://github.com/maplibre/maplibre-gl-js/pull/8630)) (by [@johncarmack1984](https://github.com/johncarmack1984))
+- Fix `GeoJSONSource#updateData` leaving stale clusters on untouched tiles after clustering was turned on with `setClusterOptions` ([#8613](https://github.com/maplibre/maplibre-gl-js/pull/8613)) (by [@clementperon](https://github.com/clementperon))
+- Fix `GeoJSONSource#setClusterOptions` clustering twice when called while new data is waiting to be sent ([#8613](https://github.com/maplibre/maplibre-gl-js/pull/8613)) (by [@clementperon](https://github.com/clementperon))
+- Fix `GeoJSONSource` data set with `setData` being overwritten by the result of an earlier URL load or `updateData` ([#8613](https://github.com/maplibre/maplibre-gl-js/pull/8613)) (by [@clementperon](https://github.com/clementperon))
+- Fix fill-extrusion walls facing exactly east or west skipping `fill-extrusion-vertical-gradient` and rendering brighter than the other walls ([#8604](https://github.com/maplibre/maplibre-gl-js/pull/8604)) (by [@birkskyum](https://github.com/birkskyum))
+- Fix `easeTo` and `flyTo` pulling the center elevation onto the terrain when `centerClampedToGround` is false ([#8566](https://github.com/maplibre/maplibre-gl-js/issues/8566), [#8582](https://github.com/maplibre/maplibre-gl-js/pull/8582)) (by [@johncarmack1984](https://github.com/johncarmack1984))
+- Fix `fill-outline-color`, and the antialiased edge of fills, not being drawn when terrain is enabled ([#4200](https://github.com/maplibre/maplibre-gl-js/issues/4200)) (by [@clement-igonet](https://github.com/clement-igonet))
+- Respect map padding when constraining the camera to max bounds, so the padded viewport can pan fully to its edges ([#8501](https://github.com/maplibre/maplibre-gl-js/issues/8501)) (by [@erenbati](https://github.com/erenbati))
+- Fix an unclosed disallowed tag in one attribution erasing the other attributions, by sanitizing each attribution before joining them ([#8569](https://github.com/maplibre/maplibre-gl-js/issues/8569)) (by [@sx4im](https://github.com/sx4im))
+- Fix `color-relief` with a `custom` DEM encoding whose `redFactor`, `greenFactor` or `blueFactor` is 0, where every elevation stop packed to NaN and the color ramp collapsed ([#6411](https://github.com/maplibre/maplibre-gl-js/issues/6411)) (by [@drakeo338](https://github.com/drakeo338))
+- Fix `queryRenderedFeatures` missing fill-extrusions on globe once it renders as mercator ([#8560](https://github.com/maplibre/maplibre-gl-js/pull/8560)) (by [@birkskyum](https://github.com/birkskyum))
+- Fix `line-offset` distorting the line width around joins ([#8570](https://github.com/maplibre/maplibre-gl-js/pull/8570)) (by [@HarelM](https://github.com/HarelM))
+- Cross-fade raster tiles when zooming out from a source's `maxzoom`, where the tiles switched instantly ([#8517](https://github.com/maplibre/maplibre-gl-js/pull/8517)) (by [@cherenkov](https://github.com/cherenkov))
+- Mark a program as failed to create instead of throwing when the WebGL context is lost or a failed link reports zero attached shaders, where a dead GPU process made every query answer dead before `webglcontextlost` arrived ([#8607](https://github.com/maplibre/maplibre-gl-js/issues/8607)) (by [@rubenmarcus](https://github.com/rubenmarcus))
+
+## 6.11.2
+
+### ✨ Features and improvements
+
+- Improve rendering performance by uploading each tile's projection data once per frame instead of before every draw call ([#8545](https://github.com/maplibre/maplibre-gl-js/pull/8545)) (by [@birkskyum](https://github.com/birkskyum))
+- Support multiple glyph variants in requests, caches, and atlases ([#8488](https://github.com/maplibre/maplibre-gl-js/pull/8488)) (by [@NEKOYASAN](https://github.com/NEKOYASAN))
+
+### 🐞 Bug fixes
+
+- Fix `Map#once(type, layerId, listener)` unsubscribing on the first event that misses the layer instead of the first event that hits it ([#8499](https://github.com/maplibre/maplibre-gl-js/pull/8499)) (by [@cherenkov](https://github.com/cherenkov))
+- Remove hillshade gradient toward the poles ([#8551](https://github.com/maplibre/maplibre-gl-js/pull/8551)) (by [@birkskyum](https://github.com/birkskyum))
+- Fix camera settings being undone during camera movement with terrain or `transformCameraUpdate` ([#8550](https://github.com/maplibre/maplibre-gl-js/pull/8550)) (by [@birkskyum](https://github.com/birkskyum))
+- Fix zooming and panning with the pointer above the horizon moving the map in the opposite direction ([#8544](https://github.com/maplibre/maplibre-gl-js/pull/8544)) (by [@birkskyum](https://github.com/birkskyum))
+- Fix the camera jumping when a drag over terrain ends at a pitch above 84° ([#8541](https://github.com/maplibre/maplibre-gl-js/pull/8541)) (by [@birkskyum](https://github.com/birkskyum))
+- Ease the center elevation over terrain during `easeTo` and `flyTo` instead of holding it and jumping when the animation ends ([#8543](https://github.com/maplibre/maplibre-gl-js/pull/8543)) (by [@johncarmack1984](https://github.com/johncarmack1984))
+- Fix `fitBounds` and `cameraForBounds` throwing on the globe projection when the padding exceeds the viewport, instead of warning and returning `undefined` as on mercator ([#8538](https://github.com/maplibre/maplibre-gl-js/issues/8538)) (by [@drakeo338](https://github.com/drakeo338))
+- Keep raster tiles sharp at a fractional `devicePixelRatio`, where the canvas covered a different number of device pixels than its backing store held and the compositor rescaled it ([#1590](https://github.com/maplibre/maplibre-gl-js/issues/1590)) (by [@zdila](https://github.com/zdila))
+
+## 6.11.1
+
+### 🐞 Bug fixes
+
+- Fix missing promoteId when merging queued updateData diffs in geojson source ([#8500](https://github.com/maplibre/maplibre-gl-js/pull/8500)) (by [@cherenkov](https://github.com/cherenkov))
+- Sanitize attribution with an allow list of tags and attributes rather than a list of known-dangerous ones ([#8532](https://github.com/maplibre/maplibre-gl-js/pull/8532)) (by [@HarelM](https://github.com/HarelM))
+- Fix the camera jumping or bobbing around gestures over terrain, and ignoring terrain that loads after `easeTo`/`flyTo` ([#8471](https://github.com/maplibre/maplibre-gl-js/pull/8471)) (by [@johncarmack1984](https://github.com/johncarmack1984))
+- Stop sending a vector tile to the worker when it was dropped while its request was being transformed or while the worker was still starting up, which left the parsed tile in the worker for the lifetime of the map ([#8516](https://github.com/maplibre/maplibre-gl-js/pull/8516)) (by [@cherenkov](https://github.com/cherenkov))
+
+## 6.11.0
+
+### ✨ Features and improvements
+
+- Fire a `contextmenu` map event on long press for touch devices ([#373](https://github.com/maplibre/maplibre-gl-js/issues/373)) (by [@kirthi-b](https://github.com/kirthi-b))
+- Transition paint, light and sky properties that read `global-state` from the value they had when the state changes, where they snapped to the new value while holding `idle` for the transition duration ([#8395](https://github.com/maplibre/maplibre-gl-js/issues/8395)) (by [@avosa](https://github.com/avosa))
+- Speed up cross-tile symbol matching for sources with `promoteId` by keying symbols on their feature id as well as their label ([#8470](https://github.com/maplibre/maplibre-gl-js/pull/8470), continues [#7665](https://github.com/maplibre/maplibre-gl-js/pull/7665)) (by [@bradymadden97](https://github.com/bradymadden97) and [@johncarmack1984](https://github.com/johncarmack1984))
+- Add `Map#calculateAnchoredCameraOptions` to calculate camera options that place a geographic anchor at a screen position without moving the map ([#8288](https://github.com/maplibre/maplibre-gl-js/pull/8288)) (by [@xavierjs](https://github.com/xavierjs))
+- Skip the loaded-tile scan for constant `symbol-height-offset` layers when computing tile coverage ([#8424](https://github.com/maplibre/maplibre-gl-js/pull/8424)) (by [@clement-igonet](https://github.com/clement-igonet))
+- Type and document that an `addProtocol` handler may return an `ImageBitmap` or `HTMLImageElement` for an image resource, so decoded pixels are not encoded and decoded again ([#8515](https://github.com/maplibre/maplibre-gl-js/issues/8515)) (by [@MannXo](https://github.com/MannXo))
+
+### 🐞 Bug fixes
+
+- Fade the globe atmosphere in with the camera's altitude, so the sky keeps the horizon until the atmosphere takes over from space ([#8466](https://github.com/maplibre/maplibre-gl-js/pull/8466)) (by [@birkskyum](https://github.com/birkskyum))
+- Report worker script failures through the map `error` event ([#8018](https://github.com/maplibre/maplibre-gl-js/issues/8018)) (by [@xavierjs](https://github.com/xavierjs))
+- Fix slow panning and zooming in Firefox on macOS since 6.8.0 ([#8468](https://github.com/maplibre/maplibre-gl-js/issues/8468)) (by [@timsluis](https://github.com/timsluis) and [@birkskyum](https://github.com/birkskyum))
+- Keep source-specific tile LOD settings from changing internal terrain render-to-texture tile selection ([#8048](https://github.com/maplibre/maplibre-gl-js/pull/8048)) (by [@DoFabien](https://github.com/DoFabien))
+- Fix `map.setSky()` silently keeping the old sky and firing no `error` event when the value included a `-transition` key ([#8375](https://github.com/maplibre/maplibre-gl-js/issues/8375)) (by [@Yasser-Ameur](https://github.com/Yasser-Ameur))
+- Fix markers and popups misplaced after a projection change or by terrain that loads after the map settled. ([#8433](https://github.com/maplibre/maplibre-gl-js/pull/8433)) (by [@patte](https://github.com/patte))
+- Insert sanitized attribution HTML as DOM nodes instead of re-parsing a serialized string ([#8528](https://github.com/maplibre/maplibre-gl-js/pull/8528)) (by [@cherenkov](https://github.com/cherenkov))
+
+## 6.10.0
+
+### ✨ Features and improvements
+
+- Show the sky in globe view, fading out with altitude instead of with the globe to mercator transition ([#8464](https://github.com/maplibre/maplibre-gl-js/pull/8464)) (by [@birkskyum](https://github.com/birkskyum))
+- Speed up fill and fill-extrusion triangulation by looking up each vertex's deduplicated index once instead of hashing every triangle corner, and every outline point of a ring that is not subdivided, again ([#8425](https://github.com/maplibre/maplibre-gl-js/pull/8425)) (by [@cherenkov](https://github.com/cherenkov))
+- Test whether a `Marker` is behind terrain with a CPU ray walk over the DEM instead of a depth-buffer readback, removing a GPU stall per marker while a map with terrain moves ([#8387](https://github.com/maplibre/maplibre-gl-js/pull/8387)) (by [@johncarmack1984](https://github.com/johncarmack1984))
+
+### 🐞 Bug fixes
+
+- Fix partially blank maps in older Safari versions ([#8427](https://github.com/maplibre/maplibre-gl-js/issues/8427)) (by [@birkskyum](https://github.com/birkskyum))
+- Fix `setStyle` calling `Map.setTerrain` with the wrong `this`, which made a terrain change in a style diff throw ([#8451](https://github.com/maplibre/maplibre-gl-js/pull/8451)) (by [@HarelM](https://github.com/HarelM))
+- Fix hillshade rendering artifacts on mobile GPUs at high zoom levels ([#8431](https://github.com/maplibre/maplibre-gl-js/pull/8431)) (by [@Turbo87](https://github.com/Turbo87))
+- Free the pooled terrain drape textures once the map is at rest and when terrain is removed, instead of keeping every drape allocated during a pan resident for the life of the map ([#8400](https://github.com/maplibre/maplibre-gl-js/pull/8400)) (by [@johncarmack1984](https://github.com/johncarmack1984))
+
+## 6.9.1
+
+### ✨ Features and improvements
+
+- Stop the scale control forcing a synchronous layout and rewriting its DOM on every frame of a pan or zoom ([#8403](https://github.com/maplibre/maplibre-gl-js/pull/8403)) (by [@cherenkov](https://github.com/cherenkov))
+- Speed up merging adjacent `symbol-placement: line` features that share a label, which took time quadratic in the number of features that chain together ([#8436](https://github.com/maplibre/maplibre-gl-js/pull/8436)) (by [@cherenkov](https://github.com/cherenkov))
+- Convert the `fill-extrusion-rounded-corner-distance` rounding distance to tile units once per tile instead of once per feature ([#8435](https://github.com/maplibre/maplibre-gl-js/pull/8435)) (by [@cherenkov](https://github.com/cherenkov))
+
+### 🐞 Bug fixes
+
+- Redraw terrain depth when DEM tiles arrive so occluded symbols and markers stay hidden ([#8447](https://github.com/maplibre/maplibre-gl-js/pull/8447)) (by [@ArcSolver](https://github.com/ArcSolver))
+- Fix raster tiles getting stuck at the start of a fade-in until the map moves. ([#8430](https://github.com/maplibre/maplibre-gl-js/pull/8430)) (by [@Kanahiro](https://github.com/Kanahiro))
+- Fix `fill-extrusion-vertical-gradient` disappearing over 3D terrain, where the gradient was computed from the extrusion's height above sea level instead of its own height ([#8410](https://github.com/maplibre/maplibre-gl-js/pull/8410)) (by [@ArcSolver](https://github.com/ArcSolver))
+- Fix missing map layers after custom layer rendering ([#8406](https://github.com/maplibre/maplibre-gl-js/pull/8406)) (by [@birkskyum](https://github.com/birkskyum))
+- Fix 3D terrain reading elevation from the wrong part of a parent DEM tile while the deepest DEM tile is still loading ([#8407](https://github.com/maplibre/maplibre-gl-js/pull/8407)) (by [@ArcSolver](https://github.com/ArcSolver))
+- Align 3D terrain DEM sampling with hillshade and color-relief at cell centres ([#8420](https://github.com/maplibre/maplibre-gl-js/pull/8420)) (by [@ArcSolver](https://github.com/ArcSolver))
+- Fix setting one paint, light or sky property transitioning every property alongside it, which delayed `idle` even when nothing could animate and restarted transitions that were still running ([#8376](https://github.com/maplibre/maplibre-gl-js/issues/8376)) (by [@cherenkov](https://github.com/cherenkov))
+- Fix `fill-extrusion-rounded-corner-distance` rounding every feature twice, which over-rounded the corners and inflated the vertex count ([#8429](https://github.com/maplibre/maplibre-gl-js/pull/8429)) (by [@cherenkov](https://github.com/cherenkov))
+- Fix `Map#project` returning an incorrect on-screen point for a location behind the camera. It now returns a point outside the viewport, on the side through which the location left the screen, so DOM markers and popups are moved off-screen as expected. ([#8292](https://github.com/maplibre/maplibre-gl-js/issues/8292)) (by [@schickm](https://github.com/schickm))
+
+## 6.9.0
+
+### ✨ Features and improvements
+
+- Improve support for drawing the letters of Devanagari, Khmer, Burmese and the other complex scripts, and draw Arabic and Hebrew labels correctly without loading a right-to-left text plugin, which deprecates `setRTLTextPlugin` and `getRTLTextPluginStatus` ([#8343](https://github.com/maplibre/maplibre-gl-js/pull/8343)) (by [@HarelM](https://github.com/HarelM))
+- Read sprite and image pixels back through an `OffscreenCanvas` where available, removing a main-thread stall of tens of milliseconds on GPU-accelerated browsers when a sprite loads ([#8339](https://github.com/maplibre/maplibre-gl-js/pull/8339)) (by [@cherenkov](https://github.com/cherenkov))
+- Skip clipping masks for layers hidden at the current zoom and stop re-binding dynamic buffers on cached vertex array binds, removing redundant WebGL calls every frame ([#8369](https://github.com/maplibre/maplibre-gl-js/pull/8369)) (by [@johncarmack1984](https://github.com/johncarmack1984))
+- Re-render at most one stale terrain drape per frame and keep drapes that differ only by zoom while the map moves, so a finger lift over terrain no longer re-renders every tile at once ([#8368](https://github.com/maplibre/maplibre-gl-js/pull/8368)) (by [@johncarmack1984](https://github.com/johncarmack1984))
+
+### 🐞 Bug fixes
+- Fix `setStyle()` throwing while terrain is still loading because an intermediate render tried to compile a terrain shader before the replacement style initialized its projection ([#6824](https://github.com/maplibre/maplibre-gl-js/issues/6824)) (by [@miakh](https://github.com/miakh))
+- Fix queued GeoJSON `updateData` property removals throwing after geometry-only updates or retaining previously updated values ([#8372](https://github.com/maplibre/maplibre-gl-js/pull/8372)) (by [@jokrasno](https://github.com/jokrasno))
+- Treat camera options passed as `undefined` as not given in `jumpTo`, `easeTo` and `flyTo`; they were coerced to NaN ([#8373](https://github.com/maplibre/maplibre-gl-js/pull/8373)) (by [@vlumi](https://github.com/vlumi))
+- Fix a `Not implemented.` error that broke panning and zooming when the projection was changed while the camera was moving, on maps with terrain enabled or a `transformCameraUpdate` callback ([#8351](https://github.com/maplibre/maplibre-gl-js/issues/8351)) (by [@lazerg](https://github.com/lazerg))
+- Fix a map created inside a hidden container staying at the `400x300` fallback size when the container is shown before the resize observer's first notification is delivered ([#8277](https://github.com/maplibre/maplibre-gl-js/issues/8277)) (by [@spliffone](https://github.com/spliffone))
+- Fix `MercatorTransform` throwing when it is resized to a zero width, and skip the matrix calculation of every projection while the transform has a zero width or height ([#8374](https://github.com/maplibre/maplibre-gl-js/pull/8374)) (by [@avosa](https://github.com/avosa))
+- Fix every style update opening a redundant sky and light transition, which kept `idle` from firing for the transition duration after the map was otherwise done, and could ease the sky and the light on a different curve from the layers ([#8348](https://github.com/maplibre/maplibre-gl-js/issues/8348)) (by [@cherenkov](https://github.com/cherenkov))
+- Fix DOM sanitization for iframe and srcdoc ([#8396](https://github.com/maplibre/maplibre-gl-js/pull/8396)) (by [@HarelM](https://github.com/HarelM))
+
+## 6.8.0
+
+### ✨ Features and improvements
+
+- Add `map.getStyleUrl()`, which returns the URL the style was loaded from, or `null` when the style was given as an object ([#7109](https://github.com/maplibre/maplibre-gl-js/issues/7109)) (by [@bradymadden97](https://github.com/bradymadden97) and [@giswqs](https://github.com/giswqs))
+- Sample terrain render-to-texture output through mipmaps with trilinear filtering, so draped layers stop shimmering and aliasing at high pitch ([#8328](https://github.com/maplibre/maplibre-gl-js/pull/8328), continues [#7673](https://github.com/maplibre/maplibre-gl-js/pull/7673)) (by [@AveryanAlex](https://github.com/AveryanAlex))
+- Build the `Intl.Segmenter` instances used for text shaping on first use instead of at import, shaving several milliseconds off loading MapLibre on the main thread ([#8337](https://github.com/maplibre/maplibre-gl-js/pull/8337)) (by [@cherenkov](https://github.com/cherenkov))
+- Link shader programs before reading their compile status, so the driver can overlap the compiles and the main thread waits less on shader compilation ([#8338](https://github.com/maplibre/maplibre-gl-js/pull/8338)) (by [@cherenkov](https://github.com/cherenkov))
+- Build the default `Marker` pin once and clone it per marker, so creating many default markers takes roughly half the constructor time ([#8340](https://github.com/maplibre/maplibre-gl-js/pull/8340)) (by [@cherenkov](https://github.com/cherenkov))
+- Add SDF rendering support for fill patterns, using `fill-color` as the foreground color ([#8239](https://github.com/maplibre/maplibre-gl-js/pull/8239), continues [#7747](https://github.com/maplibre/maplibre-gl-js/pull/7747)) (by [@bradymadden97](https://github.com/bradymadden97) and [@deniial00](https://github.com/deniial00))
+- Warn once when the canvas is clamped to `maxCanvasSize`, which previously lowered the rendered resolution silently ([#8200](https://github.com/maplibre/maplibre-gl-js/issues/8200)) (by [@str0kes](https://github.com/str0kes))
+
+### 🐞 Bug fixes
+
+- Fix a marker's popup jumping to another world copy when the marker is moved across the antimeridian on a zoomed-out map ([#5655](https://github.com/maplibre/maplibre-gl-js/issues/5655), [#8326](https://github.com/maplibre/maplibre-gl-js/pull/8326), continues [#5956](https://github.com/maplibre/maplibre-gl-js/pull/5956)) (by [@yuiseki](https://github.com/yuiseki))
+- Fix terrain drape textures not being refreshed after zoom changes, causing stale rendering at the new zoom level ([#8251](https://github.com/maplibre/maplibre-gl-js/issues/8251)) (by [@patte](https://github.com/patte))
+- Fix a gap between the sky and the ground at high pitch while globe transitions to mercator ([#7382](https://github.com/maplibre/maplibre-gl-js/issues/7382)) (by [@birkskyum](https://github.com/birkskyum))
+- Treat an empty tile response (e.g. HTTP 204) as no data: raster-DEM tiles now load without elevation instead of failing with a `dem dimension mismatch` error, and empty raster tiles render as transparent ([#1551](https://github.com/maplibre/maplibre-gl-js/issues/1551)) (by [@clement-igonet](https://github.com/clement-igonet))
+- Read the map container's dimensions before mutating it in `Map#_setupContainer`, avoiding a forced synchronous layout reflow on every map initialization ([#8307](https://github.com/maplibre/maplibre-gl-js/issues/8307)) (by [@lazerg](https://github.com/lazerg))
+- Validate the `before` layer in `map.moveLayer` before reordering, so passing the id of a layer that does not exist leaves the layer order untouched instead of dropping the moved layer out of it ([#8301](https://github.com/maplibre/maplibre-gl-js/issues/8301)) (by [@lazerg](https://github.com/lazerg))
+- Fix visible seams between hillshade tiles when using linear interpolation. ([#8302](https://github.com/maplibre/maplibre-gl-js/pull/8302)) (by [@Turbo87](https://github.com/Turbo87))
+- Fix the map freezing when a render task throws an error ([#6093](https://github.com/maplibre/maplibre-gl-js/issues/6093)) (by [@UberMouse](https://github.com/UberMouse))
+- Fix `getCameraAltitude()` returning `NaN` under `globe` and `vertical-perspective`, which disabled marker terrain occlusion and the camera terrain check; the altitude now follows the sphere ([#6584](https://github.com/maplibre/maplibre-gl-js/issues/6584)) (by [@bigmistqke](https://github.com/bigmistqke) and [@patte](https://github.com/patte))
+- Draw an elevated symbol on globe when the symbol itself is in view but the ground under it is behind the horizon; occlusion now follows the line of sight to the elevated point ([#8253](https://github.com/maplibre/maplibre-gl-js/issues/8253)) (by [@clement-igonet](https://github.com/clement-igonet))
+- Fix `setTiles` producing stale tile URLs when `loadTile` runs in the same frame ([#8323](https://github.com/maplibre/maplibre-gl-js/pull/8323)) (by [@johncarmack1984](https://github.com/johncarmack1984) and [@nostrorom](https://github.com/nostrorom))
+- Keep the tile under an elevated symbol from being culled near the horizon, so a symbol with a large `symbol-height-offset` stays visible until it is behind the planet ([#8316](https://github.com/maplibre/maplibre-gl-js/issues/8316)) (by [@clement-igonet](https://github.com/clement-igonet))
+
+## 6.7.0
+
+### ✨ Features and improvements
+
+- Support the style specification's `font-faces` property, with `map.setFontFaces` and `map.getFontFaces` and improve rendering of complex script languages such as Devanagari, Khmer, Burmese and Hebrew ([#8237](https://github.com/maplibre/maplibre-gl-js/pull/8237)) (by [@HarelM](https://github.com/HarelM))
+- Wrap Thai, Khmer, Burmese, Lao, Tibetan, Javanese and Balinese labels at word boundaries instead of running them on in one line, which applies to every style whether or not it declares `font-faces` ([#8237](https://github.com/maplibre/maplibre-gl-js/pull/8237)) (by [@HarelM](https://github.com/HarelM))
+- Throw `GPUInitializationError` from the `Map` constructor when the WebGL2 context cannot be created, instead of firing an `error` event no listener can catch and returning a partially constructed map ([#8066](https://github.com/maplibre/maplibre-gl-js/issues/8066)) (by [@johncarmack1984](https://github.com/johncarmack1984))
+- Allow adding an image source without a `url`. The source starts empty and makes no network request; call `updateImage({image})` or `updateImage({url})` later to show an image ([#8167](https://github.com/maplibre/maplibre-gl-js/pull/8167)) (by [@mondsichtung](https://github.com/mondsichtung))
+- Skip symbol re-placement when its inputs are unchanged, so repaints from animated style images or custom layers cost a single frame ([#8208](https://github.com/maplibre/maplibre-gl-js/pull/8208)) (by [@lucaswoj](https://github.com/lucaswoj))
+- Add `Style#triggerSymbolPlacement`, which re-places symbols when something the map cannot see for itself has moved them ([#8208](https://github.com/maplibre/maplibre-gl-js/pull/8208)) (by [@lucaswoj](https://github.com/lucaswoj))
+- Make `{validate: false}` skip the style snapshot the style setters only build as error context, so adding layers one at a time no longer serializes the whole style on every call ([#8259](https://github.com/maplibre/maplibre-gl-js/issues/8259)) (by [@lazerg](https://github.com/lazerg))
+
+### 🐞 Bug fixes
+
+- Disable the navigation control's zoom-out button when viewport constraints prevent zooming out further ([#5316](https://github.com/maplibre/maplibre-gl-js/issues/5316)) (by [@miakh](https://github.com/miakh))
+- Keep a vector tile's etag when the tile is reloaded after a style change, so the next expiry refresh can still skip unchanged tiles ([#3309](https://github.com/maplibre/maplibre-gl-js/issues/3309)) (by [@johncarmack1984](https://github.com/johncarmack1984))
+- Fix `project()` and `queryTerrainElevation` disagreeing with the rendered terrain surface when the elevation lookup sampled a different DEM zoom than the drawn mesh ([#8212](https://github.com/maplibre/maplibre-gl-js/issues/8212)) (by [@johncarmack1984](https://github.com/johncarmack1984))
+- Draw numbers (e.g. “21” in “반포대로21길”) and short uppercase codes (e.g. “A1”) upright in vertical line labels instead of rotating them along the line ([#5404](https://github.com/maplibre/maplibre-gl-js/issues/5404)) (by [@NEKOYASAN](https://github.com/NEKOYASAN))
+- Fix the camera jumping at the end of a pan or zoom gesture on terrain by sampling the center elevation from the rendered terrain surface ([#7989](https://github.com/maplibre/maplibre-gl-js/issues/7989), [#3982](https://github.com/maplibre/maplibre-gl-js/issues/3982)) (by [@johncarmack1984](https://github.com/johncarmack1984))
+- Ensure style state defaults are serialized ([#8263](https://github.com/maplibre/maplibre-gl-js/pull/8263)) (by [@hiddewie](https://github.com/hiddewie))
+
+## 6.6.0
+
+### ✨ Features and improvements
+
+- Add support for `symbol-height-offset` and `symbol-height-anchor` layout properties, which raise icons and text above the map. `symbol-height-anchor` selects whether the offset is measured from the terrain surface (`ground`, the default) or from the zero elevation datum (`absolute`) ([#7827](https://github.com/maplibre/maplibre-gl-js/pull/7827)) (by [@HarelM](https://github.com/HarelM))
+- Pick terrain coordinates with a CPU raycast against the DEM instead of a coords framebuffer readback: full DEM resolution, no GPU stall on pointer events, and about 4MB less GPU memory ([#7640](https://github.com/maplibre/maplibre-gl-js/issues/7640), [#8158](https://github.com/maplibre/maplibre-gl-js/pull/8158)) (by [@johncarmack1984](https://github.com/johncarmack1984))
+
+### 🐞 Bug fixes
+
+- Fix labels briefly appearing too large when zooming out several levels at once (e.g. a scroll-wheel or pinch fling) with a zoom-dependent `text-size`/`icon-size` ([#8175](https://github.com/maplibre/maplibre-gl-js/pull/8175)) (by [@mondsichtung](https://github.com/mondsichtung))
+- Fix globe tile selection measuring distances from the ground point below the camera instead of the camera itself, refining some views past the requested zoom and leaving others coarser ([#8187](https://github.com/maplibre/maplibre-gl-js/pull/8187)) (by [@Alchez](https://github.com/Alchez))
+- Fix the style's `center`, `zoom`, `bearing`, `pitch` and `roll` being ignored when the map was created with a `minZoom` or `minPitch` option, since applying those limits marked the transform as modified ([#5932](https://github.com/maplibre/maplibre-gl-js/issues/5932), [#8210](https://github.com/maplibre/maplibre-gl-js/pull/8210)) (by [@HarelM](https://github.com/HarelM))
+- Upload the `color-relief` DEM texture once per tile instead of on every frame ([#8209](https://github.com/maplibre/maplibre-gl-js/pull/8209)) (by [@samuel-git](https://github.com/samuel-git))
+
+## 6.5.0
+
+### ✨ Features and improvements
+
+- Add experimental `ImageSource.setWarp` and `ImageSource.getWarp`, choosing between an `auto`, `perspective` and a `flat` warp of the image ([#8172](https://github.com/maplibre/maplibre-gl-js/pull/8172)) (by [@HarelM](https://github.com/HarelM))
+
+### 🐞 Bug fixes
+
+- Fix incorrect image source projection on globe view ([#8172](https://github.com/maplibre/maplibre-gl-js/pull/8172)) (by [@HarelM](https://github.com/HarelM))
+- Fix the globe zooming itself in when panned away from a pole at the minimum zoom, where the latitude zoom compensation was applied on top of the constrain's own clamp ([#8182](https://github.com/maplibre/maplibre-gl-js/pull/8182)) (by [@mondsichtung](https://github.com/mondsichtung))
+- Fix dragging the globe from the empty space around it, which barely moved the map and often in the wrong direction ([#8174](https://github.com/maplibre/maplibre-gl-js/pull/8174)) (by [@mondsichtung](https://github.com/mondsichtung))
+
+## 6.4.1
+
+### 🐞 Bug fixes
+
+- Fix `DOM.sanitize` leaving dangerous attributes behind when multiple consecutive attributes are present. Iterating the live `NamedNodeMap` from `elem.attributes` while calling `removeAttribute` skipped the attribute directly after a removed one, so a second dangerous attribute (for example an `ontoggle` on a `<details open>` element) could survive sanitisation and later execute ([#8189](https://github.com/maplibre/maplibre-gl-js/pull/8189)) (by [@0xKirisame](https://github.com/0xKirisame))
+- Give custom layers the live globe transition in `CustomRenderMethodInput.defaultProjectionData.projectionTransition`, which was hardcoded to 1 for the whole globe/mercator transition, so a custom layer jumped straight to the fully bent globe while every other layer eased ([#8169](https://github.com/maplibre/maplibre-gl-js/pull/8169)) (by [@mondsichtung](https://github.com/mondsichtung))
+
+## 6.4.0
+
+### ✨ Features and improvements
+
+- Avoid a per-query `Array.sort()` in cross-tile symbol matching (`TileLayerIndex.findMatches`), claiming the lowest-index unclaimed candidate in a single pass instead; reduces main-thread symbol-placement cost on dense/coincident symbol layers ([#7797](https://github.com/maplibre/maplibre-gl-js/pull/7797)) (by [@pholmstr](https://github.com/pholmstr))
+- Use `texelFetch` for exact DEM and color-relief elevation stop lookups instead of normalized texture coordinate arithmetic ([#7640](https://github.com/maplibre/maplibre-gl-js/issues/7640), [#8145](https://github.com/maplibre/maplibre-gl-js/pull/8145)) (by [@johncarmack1984](https://github.com/johncarmack1984))
+- Make default draggable markers keyboard-focusable and movable with the arrow keys (1 px per press, 10 px with Shift); custom marker elements stay application-owned ([#8020](https://github.com/maplibre/maplibre-gl-js/issues/8020)) (by [@smmariquit](https://github.com/smmariquit))
+
+### 🐞 Bug fixes
+
+- Fix a permanent frame rate degradation after switching styles: every sprite reload marked its images as updated forever, making every in-view tile re-check and re-upload them on every frame. Also stop leaking the images of a replaced sprite, which were never removed from the image manager ([#8052](https://github.com/maplibre/maplibre-gl-js/issues/8052)) (by [@HarelM](https://github.com/HarelM))
+- Prevent a rejected missing style image resolver from blocking successfully resolved images in the same batch ([#8146](https://github.com/maplibre/maplibre-gl-js/pull/8146)) (by [@birkskyum](https://github.com/birkskyum))
+- Explicitly request no browser color management when decoding raster-DEM tiles so their RGB-encoded elevation values are not changed (what would otherwise happen with `gfx.color_management.mode = 1` in Firefox) ([#8125](https://github.com/maplibre/maplibre-gl-js/pull/8125)) (by [@tnikkel](https://github.com/tnikkel))
+- Let an abort reach an image or raster tile load that is still awaiting its `transformRequest`, so `ImageSource.updateImage` no longer loses the image it was just handed and an aborted tile is no longer fetched ([#8071](https://github.com/maplibre/maplibre-gl-js/pull/8071)) (by [@mondsichtung](https://github.com/mondsichtung))
+- Fix raster tiles fading in again when they are reloaded, briefly flashing the map background, most visibly when switching projection ([#8106](https://github.com/maplibre/maplibre-gl-js/pull/8106)) (by [@mondsichtung](https://github.com/mondsichtung))
+- Fix globe panning inverting and stalling near and across the poles by rotating the globe with a versor, keeping the drag direction consistent at every latitude. Panning also eases off as the cursor approaches the edge of the globe and continues past it, instead of stopping. The bearing is preserved while panning, as before ([#5296](https://github.com/maplibre/maplibre-gl-js/issues/5296)) (by [@jcolot](https://github.com/jcolot))
+- Fix `fill-extrusion-rounded-corner-distance` producing spikes: corner arcs now land on the integer tile grid, and corners created by tile clipping are left sharp ([#8153](https://github.com/maplibre/maplibre-gl-js/issues/8153)) (by [@HarelM](https://github.com/HarelM))
+- Fix a gesture which was held still before being released still flinging the map ([#1303](https://github.com/maplibre/maplibre-gl-js/issues/1303)) (by [@zdila](https://github.com/zdila))
+
+## 6.3.0
+
+### ✨ Features and improvements
+
+- Make fired/listened map events typed. This means that `map.on("something", ...)` (and `once`, `listens`) will now give you a TypeScript error and better autocomplete. If you relied on firing/listening custom events via the map, this still works via the escape hatches `map.fire("something" as any)` -> `map.on("something" as any, ...)` ([#8072](https://github.com/maplibre/maplibre-gl-js/issues/8072)) (by [@CommanderStorm](https://github.com/CommanderStorm))
+- Let a `StyleImageInterface` give a `{renderWithWebGL}` callback as its `data`, an escape hatch for plugin developers and advanced users that renders a style image on the GPU instead of moving its pixels through the CPU. Nothing new is possible that pixels could not already express, but an image that changes often, such as an animated icon, gets more performant ([#7954](https://github.com/maplibre/maplibre-gl-js/pull/7954)) (by [@lucaswoj](https://github.com/lucaswoj))
+- Use integer vertex attributes for packed line data instead of float conversion ([#7640](https://github.com/maplibre/maplibre-gl-js/issues/7640), [#8130](https://github.com/maplibre/maplibre-gl-js/pull/8130)) (by [@johncarmack1984](https://github.com/johncarmack1984))
+- Use integer vertex attributes for packed circle, heatmap, symbol, and fill-extrusion data instead of float conversion ([#7640](https://github.com/maplibre/maplibre-gl-js/issues/7640), [#8143](https://github.com/maplibre/maplibre-gl-js/pull/8143)) (by [@johncarmack1984](https://github.com/johncarmack1984))
+- Redesign benchmarks to use vitest bench capabilities and remove custom build for benchmarks code ([#982](https://github.com/maplibre/maplibre-gl-js/issues/982)) (by [@johncarmack1984](https://github.com/johncarmack1984))
+
+### 🐞 Bug fixes
+
+- Fix terrain pan/zoom gestures losing the grabbed terrain point: gestures are now solved against the elevation of the terrain under the gesture instead of the frozen center elevation, so terrain under the pointer/fingers no longer slips during moving-centroid pinches and drags ([#8067](https://github.com/maplibre/maplibre-gl-js/pull/8067)) (by [@StrawberryJam22](https://github.com/StrawberryJam22))
+- Fix `ImageSource`, `VideoSource` and `CanvasSource` leaking a GPU texture on every image update and on removal, and a resized texture losing its wrap and filter settings ([#8094](https://github.com/maplibre/maplibre-gl-js/pull/8094)) (by [@mondsichtung](https://github.com/mondsichtung))
+- Fix `map.queryRenderedFeatures()` sometimes causing "Out of bounds" error due to race condition while loading tile data ([#8064](https://github.com/maplibre/maplibre-gl-js/issues/8064)) (by [@smvjohansenbouvet](https://github.com/smvjohansenbouvet))
+- Fix zooming the globe with the scroll wheel or a two-finger pinch drifting away from the pointer while the globe is small on screen, instead of keeping the location under the pointer as it does when zoomed in ([#8095](https://github.com/maplibre/maplibre-gl-js/pull/8095)) (by [@mondsichtung](https://github.com/mondsichtung))
+- Fix projective rendering for non-parallelogram image source quads ([#7887](https://github.com/maplibre/maplibre-gl-js/pull/7887)) (by [@i4innovationnet](https://github.com/i4innovationnet))
+
+## 6.2.0
+
+### ✨ Features and improvements
+
+- Add the `fill-extrusion-rounded-corner-distance` layout property, which replaces each fill-extrusion corner with an arc spanning the given distance (in meters) along the adjacent edges. The distance is clamped to 20% of each adjacent edge's length so that short edges don't collapse, and near-straight corners (turns below 5°) are left untouched. Defaults to `0`, which keeps corners sharp ([#7934](https://github.com/maplibre/maplibre-gl-js/issues/7934)) (by [@CommanderStorm](https://github.com/CommanderStorm))
+- Improve Mercator rendering performance by skipping a redundant clipping mask border pass ([#8038](https://github.com/maplibre/maplibre-gl-js/pull/8038)) (by [@DoFabien](https://github.com/DoFabien))
+- Add a docker-compose service to build and serve the examples ([#8026](https://github.com/maplibre/maplibre-gl-js/pull/8026)) (by [@clement-igonet](https://github.com/clement-igonet))
+- Improve terrain elevation sampling performance by caching DEM tile lookups and coordinate transforms within each render ([#8025](https://github.com/maplibre/maplibre-gl-js/pull/8025)) (by [@DoFabien](https://github.com/DoFabien))
+
+### 🐞 Bug fixes
+
+- Fix rare rendering bug causing two adjacent layers with different data driven property set to render wrong ([#8068](https://github.com/maplibre/maplibre-gl-js/pull/8068)) (by [@CommanderStorm](https://github.com/CommanderStorm))
+
+## 6.1.0
+
+### ✨ Features and improvements
+
+- Add support for updating an `ImageSource` with an already-decoded image (`HTMLImageElement`, `HTMLCanvasElement`, `ImageBitmap` or `ImageData`) directly via `ImageSource.updateImage({image})`, skipping the network request ([#7944](https://github.com/maplibre/maplibre-gl-js/pull/7944)) (by [@mondsichtung](https://github.com/mondsichtung))
+- Add `GeoJSONSource.getClusterOptions` to get a source's current cluster options (`cluster`, `clusterMaxZoom`, `clusterRadius`) ([#7948](https://github.com/maplibre/maplibre-gl-js/pull/7948)) (by [@lazerg](https://github.com/lazerg))
+- Support `global-state` expressions in `sky.*`, `light.*` and `projection.type` properties ([#7966](https://github.com/maplibre/maplibre-gl-js/pull/7966), [#7967](https://github.com/maplibre/maplibre-gl-js/pull/7967), [#7968](https://github.com/maplibre/maplibre-gl-js/pull/7968)) (by [@CommanderStorm](https://github.com/CommanderStorm))
+- Speed up evaluating data-driven properties by moving the work that does not depend on the feature out of the per-feature loop ([#7945](https://github.com/maplibre/maplibre-gl-js/pull/7945)) (by [@CommanderStorm](https://github.com/CommanderStorm))
+- Add `MapOptions.rotateSpeed` and `MapOptions.pitchSpeed`, the degrees the bearing/pitch change per pixel dragged ([#7949](https://github.com/maplibre/maplibre-gl-js/pull/7949)) (by [@clement-igonet](https://github.com/clement-igonet))
+- Show a grab cursor over draggable markers, including on non-interactive maps ([#8019](https://github.com/maplibre/maplibre-gl-js/issues/8019)) (by [@hugosmoreira](https://github.com/hugosmoreira))
+
+### 🐞 Bug fixes
+- Use `role=img` for non-interactive default markers and `role=button` when they become interactive ([#7790](https://github.com/maplibre/maplibre-gl-js/issues/7790)) (by [@cat0825](https://github.com/cat0825))
+- Fix an error thrown when a paint property transitions between arrays of different length ([#6606](https://github.com/maplibre/maplibre-gl-js/issues/6606)) (by [@HarelM](https://github.com/HarelM))
+- Fix renderer crash when `RasterTileSource.setTiles`/`setUrl` is called while the source contains errored tiles ([#7911](https://github.com/maplibre/maplibre-gl-js/pull/7911)) (by [@lazerg](https://github.com/lazerg))
+- Fix 3D buildings disappearing when the camera pitches up to look near the horizon, by growing tile-culling bounds as the frustum's bottom edge (from pitch and FOV) approaches horizontal ([#7633](https://github.com/maplibre/maplibre-gl-js/issues/7633)) (by [@clement-igonet](https://github.com/clement-igonet))
+- Fix globe latitude precision on some GPUs (e.g. Mali) by reformulating the mercator-to-sphere Y coordinate algebraically (`exp` + rational arithmetic instead of `atan`/`sin`/`cos`), avoiding float32 cancellation and imprecise hardware transcendentals near the equator; the runtime GPU `atan`-error measurement/correction this superseded has also been removed ([#7419](https://github.com/maplibre/maplibre-gl-js/issues/7419)) (by [@clement-igonet](https://github.com/clement-igonet))
+- Fix a race in `RasterTileSource.loadTile` and `ImageSource.load` where a tile/image aborted during an awaited `transformRequest` passed an undefined `AbortController` into the image request queue, crashing it with `TypeError: Cannot read properties of undefined (reading 'signal')` ([#8004](https://github.com/maplibre/maplibre-gl-js/issues/8004)) (by [@jan-grzybek](https://github.com/jan-grzybek))
+- Fix `setTerrain` not destroying the previously active terrain when switching to a new configuration, which leaked its GPU resources and left the old source still configured as a terrain source ([#7990](https://github.com/maplibre/maplibre-gl-js/issues/7990)) (by [@lazerg](https://github.com/lazerg))
+- Fix fill and line layers being rendered twice near the antimeridian on globe when looking at poles or when zoomed out ([#6248](https://github.com/maplibre/maplibre-gl-js/issues/6248)) (by [@pabueco](https://github.com/pabueco))
+
+## 6.0.0
+
+The following incorporates all the pre-releases for version 6 changes.
+Check out our [migration guide from v5 to v6](./docs/guides/v5-to-v6-migration-guide.md) for more information.
+
+### ✨ Features and improvements
+
+- ⚠️ Switch to an ESM-only distribution (`maplibre-gl.mjs`). The UMD bundles (`maplibre-gl.js`, `maplibre-gl-csp.js`) are no longer published. The CSP-specific bundle is also dropped: the ESM build loads its worker as a real URL, so `worker-src blob:` is no longer required. Consumers using `<script src=".../maplibre-gl.js">` must switch to `<script type="module">`, and consumers using `import maplibregl from 'maplibre-gl'` must switch to `import * as maplibregl from 'maplibre-gl'` or named imports. See the docs ESM section or our [migration guide](./docs/guides/v5-to-v6-migration-guide.md) for migration steps. ([#6254](https://github.com/maplibre/maplibre-gl-js/pull/6254)) (by [@birkskyum](https://github.com/birkskyum))
+- ⚠️ Interpolate the light position in spherical coordinates instead of cartesian ones, so that a transition keeps its radial distance. ([#7919](https://github.com/maplibre/maplibre-gl-js/pull/7919)) (by [@HarelM](https://github.com/HarelM))
+- ⚠️ `styleimagemissing` is now a notify-only event instead of the previous callback that allowed listeners to provide an image. This aligns the event with standard event semantics (notify, not resolve). Use `Map.setMissingStyleImageResolver` to on-demand supply images instead via a function that can now also be async. ([#7892](https://github.com/maplibre/maplibre-gl-js/issues/7892)) (by [@birkskyum](https://github.com/birkskyum))
+- ⚠️ `Map` now composes a `Camera` instead of extending it (`Map` extends `Evented` directly and forwards the camera API). The internal `map.transform` was removed — use map's public API instead or open a PR if you need something that's not exposed. Removed the internal `transform.getMatrixForModel` helper ([#7800](https://github.com/maplibre/maplibre-gl-js/pull/7800)) (by [@HarelM](https://github.com/HarelM))
+- ⚠️ All map events are now real classes that are instantiated when they are fired. Renamed the `Map`'s `BoxZoom` handler from `MapLibreZoomEvent` to `MapBoxZoomEvent`, added the `rollstart`/`roll`/`rollend` and `style.load` (as `MapStyleLoadEvent`) events to `MapEventType`, and added event classes and type-map for `Marker`, `Popup`, `GeolocateControl` and `FullscreenControl`. Removed `MapDataEvent`: the `data`/`dataloading`/`dataabort` events are now `MapSourceDataEvent | MapStyleDataEvent`, so source data events carry the full source info (`sourceId`, `tile`, `sourceDataType`, …). Added `MapMovementEvent` as the type for all camera-transition events (`move`/`zoom`/`rotate`/`pitch`/`roll`/`drag` and their `start`/`end` variants). `Evented` is now generic over an event-type map (`Evented<EventType>`) and is `abstract`, so subclasses get strongly-typed `on`/`once`/`off` automatically without re-declaring overloads — this also types the events on `Camera`/`Style` (via `MapEventType`) and on the sources (via the new `SourceEventType`) ([#7789](https://github.com/maplibre/maplibre-gl-js/pull/7789)) (by [@HarelM](https://github.com/HarelM))
+- ⚠️ Update maplibre-gl-style-spec to version 25, which now throws an error with warning severity instead of silently failing on encountering legacy expressions ([#7792](https://github.com/maplibre/maplibre-gl-js/issues/7792)) (by [@HarelM](https://github.com/HarelM))
+- ⚠️ Removed the remaining mapbox references in the code and in the tests. This changes the `#pragma mapbox` to `#pragma maplibre` in case you have shader code that relied on it. ([#7761](https://github.com/maplibre/maplibre-gl-js/issues/7761)) (by [@HarelM](https://github.com/HarelM))
+- ⚠️ `zoomLevelsToOverscale` default value was changed to 4 to support better handling of high level zoom with dense labels. This might have a side effect of changing a bit the results of `queryRenderedFeatures` and some rendering of polygon center label. To revert this change, set the value to `undefined` ([#7537](https://github.com/maplibre/maplibre-gl-js/issues/7537)) (by [@HarelM](https://github.com/HarelM))
+- ⚠️ Remove the second parameter from `GeoJSONSource.setData` (`waitForCompletion`) and remove the return value of `this` to allow future changes to the API ([#7538](https://github.com/maplibre/maplibre-gl-js/issues/7538)) (by [@HarelM](https://github.com/HarelM))
+- ⚠️ The TypeScript target has been updated to ES2022.
+  This results in smaller bundles and improved runtime performance by relying on modern JavaScript features and reducing transpilation. Consumers targeting browsers or using some tooling released before 2022 may need to transpile MapLibre or update. This change also aligns all internal build configurations to a single target instead of ES2016 + ES2019, avoiding inconsistencies in emitted code. ([#7404](https://github.com/maplibre/maplibre-gl-js/pull/7404)) (by [@CommanderStorm](https://github.com/CommanderStorm))
+- ⚠️ WebGL (v1) support has been removed; WebGL2 is now required.
+  In practical terms, this will not change how you interact with the map.
+  This enables performance improvements (e.g. line opacity), Terrain3D enhancements, and several bug fixes.
+  WebGL2 support has been widely available for years, and usage of the legacy path had plateaued, so maintaining it no longer justified the added complexity.
+  To ease this breaking change, we have also refactored how we handle the case that no webgl is available (e.g. due to browser restrictions).
+  You can now listen to the webgl error via `.on("error")`.
+  See [caniuse.com/webgl2](https://caniuse.com/webgl2) for ecosystem support and [our RFC for details](https://github.com/maplibre/maplibre-gl-js/discussions/6017). ([#7453](https://github.com/maplibre/maplibre-gl-js/pull/7453)) (by [@CommanderStorm](https://github.com/CommanderStorm))
+- ⚠️ Support geojson nested objects, this is a breaking change as it encodes `__$json__` before properties that used to be an object. It also parses them back, but this is still a breaking change if you assumed this bug existed. ([#6992](https://github.com/maplibre/maplibre-gl-js/pull/6992)) (by [@HarelM](https://github.com/HarelM))
+- ⚠️ Improve types for `{get,set}LayoutProperty`, `{get,set}PaintProperty` to be the actual type instead of `string`/`any` ([#7481](https://github.com/maplibre/maplibre-gl-js/pull/7481)) (by [@CommanderStorm](https://github.com/CommanderStorm))
+- ⚠️ Refactored the `Hash`-based location control (the option that syncs map state to the URL like `#map=5/1/2`) to use `URLSearchParams` internally. This improves extensibility for custom use cases, but may break existing code that relies on the previous implementation. It also changes how certain edge cases are parsed—for example, strings like `#10%2F3.00%2F-1.00` are now accepted, and hashes like `#foo` are normalized to `#foo=`. ([#7073](https://github.com/maplibre/maplibre-gl-js/pull/7073)) (by [@CommanderStorm](https://github.com/CommanderStorm))
+- Validate the terrain passed to `map.setTerrain`, which was previously applied unchecked ([#7941](https://github.com/maplibre/maplibre-gl-js/pull/7941)) (by [@HarelM](https://github.com/HarelM))
+- Improve runtime error warnings to point at the offending style location (e.g. `layers[3].paint.line-color`, `layers[3].filter`) instead of just logging the bare error message ([#7869](https://github.com/maplibre/maplibre-gl-js/pull/7869)) (by [@CommanderStorm](https://github.com/CommanderStorm))
+- Improve terrain render-to-texture preparation performance by skipping sources that are not rendered to terrain textures ([#7863](https://github.com/maplibre/maplibre-gl-js/pull/7863)) (by [@DoFabien](https://github.com/DoFabien))
+- Improve terrain min/max elevation lookup performance by reading the DEM's own min and max instead of preparing its GPU terrain data ([#7871](https://github.com/maplibre/maplibre-gl-js/pull/7871)) (by [@DoFabien](https://github.com/DoFabien))
+- Add `Map.setMissingStyleImageResolver` for resolving missing style images with sync or async callbacks ([#7850](https://github.com/maplibre/maplibre-gl-js/pull/7850)) (by [@birkskyum](https://github.com/birkskyum))
+- Add `RasterTileSource#setPremultiplyAlpha(false)` to preserve raw RGBA tile values when alpha is used for data instead of opacity ([#7235](https://github.com/maplibre/maplibre-gl-js/pull/7235)) (by [@plantain](https://github.com/plantain))
+- Drop the archived `@mapbox/whoots-js` dependency by inlining its single `getTileBBox` helper ([#7838](https://github.com/maplibre/maplibre-gl-js/pull/7838)) (by [@qorexdevs](https://github.com/qorexdevs))
+- Debounce `setImages` broadcast to once per animation frame, fixing O(n²) serialization overhead when adding many images ([#7614](https://github.com/maplibre/maplibre-gl-js/pull/7614)) (by [@bradymadden97](https://github.com/bradymadden97))
+- Improve terrain rendering performance by avoiding unnecessary terrain data lookups during Mercator render-to-texture passes ([#7833](https://github.com/maplibre/maplibre-gl-js/pull/7833)) (by [@DoFabien](https://github.com/DoFabien))
+- Reduce allocation pressure while constructing DEM data and sampling terrain elevations ([#7814](https://github.com/maplibre/maplibre-gl-js/pull/7814)) (by [@DoFabien](https://github.com/DoFabien))
+- Reuse terrain DEM texture when preparing terrain ([#7813](https://github.com/maplibre/maplibre-gl-js/pull/7813)) (by [@DoFabien](https://github.com/DoFabien))
+- Add `fill-layer-opacity` and `line-layer-opacity` paint properties, which apply opacity to the entire layer output uniformly ([#7570](https://github.com/maplibre/maplibre-gl-js/pull/7570)) (by [@CommanderStorm](https://github.com/CommanderStorm))
+- Build main and worker in same build context to extract shared chunk ([#7745](https://github.com/maplibre/maplibre-gl-js/pull/7745)) (by [@dangkyokhoang](https://github.com/dangkyokhoang))
+- Revert the `line-opacity`-driven offscreen rendering introduced in [#7490](https://github.com/maplibre/maplibre-gl-js/pull/7490). The overlap-artefact fix is now driven by `line-layer-opacity` instead ([#7764](https://github.com/maplibre/maplibre-gl-js/pull/7764)) (by [@CommanderStorm](https://github.com/CommanderStorm))
+- Improve `ProjectionData` matrix backing types for renderer and custom layer projection matrices ([#6316](https://github.com/maplibre/maplibre-gl-js/issues/6316)) (by [@cat0825](https://github.com/cat0825))
+- Optimization: vertex shader opacity culling for lines and fills ([#7711](https://github.com/maplibre/maplibre-gl-js/pull/7711)) (by [@xavierjs](https://github.com/xavierjs))
+- Use a shared FBO for the terrain cache render to texture ([#7637](https://github.com/maplibre/maplibre-gl-js/pull/7637)) (by [@xavierjs](https://github.com/xavierjs))
+- Use `flat` to opt out of interpolation for constant shader varyings ([#7661](https://github.com/maplibre/maplibre-gl-js/pull/7661)) (by [@birkskyum](https://github.com/birkskyum))
+- Replace texImage2D with texStorage2D for immutable textures ([#7643](https://github.com/maplibre/maplibre-gl-js/pull/7643)) (by [@birkskyum](https://github.com/birkskyum))
+- Enable mipmaps for non-power-of-two raster tiles, reducing aliasing at high pitch ([#7641](https://github.com/maplibre/maplibre-gl-js/pull/7641)) (by [@birkskyum](https://github.com/birkskyum))
+- Use GLSL ES 3.00 layout qualifiers for vertex attribute locations, replacing runtime `bindAttribLocation` calls ([#7644](https://github.com/maplibre/maplibre-gl-js/pull/7644)) (by [@birkskyum](https://github.com/birkskyum))
+- Adopt isolatedDeclarations and switch dts emitter from tsgo to oxc ([#7566](https://github.com/maplibre/maplibre-gl-js/pull/7566)) (by [@birkskyum](https://github.com/birkskyum))
+- Improve 3D terrain performance ([#7549](https://github.com/maplibre/maplibre-gl-js/pull/7549)) (by [@lucaswoj](https://github.com/lucaswoj))
+- Replace dts-bundle-generator with rolldown-plugin-dts for 78.2x faster .d.ts generation. ([#7564](https://github.com/maplibre/maplibre-gl-js/pull/7564)) (by [@birkskyum](https://github.com/birkskyum))
+- Replace ts-node with Node 24's native TypeScript support for build scripts. ([#7565](https://github.com/maplibre/maplibre-gl-js/pull/7565)) (by [@birkskyum](https://github.com/birkskyum))
+- Bump typescript to v7 beta - 3.5x faster typecheck ([#7556](https://github.com/maplibre/maplibre-gl-js/pull/7556)) (by [@birkskyum](https://github.com/birkskyum))
+- Add a new map creation option, `terrainSkirtLength`, which allows the removal of visually unappealing vertical artifacts when using a terrain along with a transparent background ([#7523](https://github.com/maplibre/maplibre-gl-js/pull/7523)) (by [@safwat-halaby](https://github.com/safwat-halaby))
+- Bundle with Rolldown instead of Rollup ([#7555](https://github.com/maplibre/maplibre-gl-js/pull/7555)) (by [@birkskyum](https://github.com/birkskyum))
+- Optimization for Feature State: Replace String-Indexed Object with Array (up to 3.4X speedup) ([#7550](https://github.com/maplibre/maplibre-gl-js/pull/7550)) (by [@xavierjs](https://github.com/xavierjs))
+- Expose `getProjectionData` function in custom layer args objects ([#7471](https://github.com/maplibre/maplibre-gl-js/pull/7471)) (by [@kubapelc](https://github.com/kubapelc))
+- Marked package `sideEffects` as CSS-only in package metadata, which may improve tree-shaking and reduce bundle size in some bundlers ([#7258](https://github.com/maplibre/maplibre-gl-js/pull/7258)) (by [@CommanderStorm](https://github.com/CommanderStorm))
+
+### 🐞 Bug fixes
+
+- ⚠️ Fix transparent, overlapping lines creating artefacts. This is fixed for `line-opacity`, but purposefully not for transparent `line-color` properties, thus still allowing transparent colors to stack their effect. ([#7490](https://github.com/maplibre/maplibre-gl-js/pull/7490)) (by [@CommanderStorm](https://github.com/CommanderStorm))
+- ⚠️ Disable icon scaling with offset, this is a render breaking change which we have decided to incorporate in both maplibre-gl-js and maplibre-native ([#7742](https://github.com/maplibre/maplibre-gl-js/issues/7742)) (by [@springmeyer](https://github.com/springmeyer) and [@HarelM](https://github.com/HarelM))
+- Log style validation warnings instead of treating them as errors, so that a filter mixing legacy and expression syntax no longer aborts the style load and blanks the map ([#7941](https://github.com/maplibre/maplibre-gl-js/pull/7941)) (by [@HarelM](https://github.com/HarelM))
+- Validate `raster-dem` sources passed to `map.addSource`, which were previously skipped. Stop a source type the style spec has no schema for, such as one registered with `addSourceType`, from failing the whole style. Previously only `canvas` was let through ([#7941](https://github.com/maplibre/maplibre-gl-js/pull/7941)) (by [@HarelM](https://github.com/HarelM))
+- Fix `line-layer-opacity`/`fill-layer-opacity` clipping away a subsequent layer that shares the same source ([#7867](https://github.com/maplibre/maplibre-gl-js/pull/7867)) (by [@CommanderStorm](https://github.com/CommanderStorm))
+- Fix camera jump in flyTo when minZoom is set ([#7743](https://github.com/maplibre/maplibre-gl-js/pull/7743)) (by [@YuChunTsao](https://github.com/YuChunTsao))
+- Fix stale terrain depth and coordinate framebuffers when terrain tiles change without camera movement ([#7812](https://github.com/maplibre/maplibre-gl-js/pull/7812)) (by [@DoFabien](https://github.com/DoFabien))
+- Fix a memory leak where aborting a worker request (e.g. a GeoJSON tile load cancelled while panning) left its promise pending forever, so the awaiting async frame and everything it captured was never released; `Actor.sendAsync` now rejects with an `AbortError` on abort ([#7826](https://github.com/maplibre/maplibre-gl-js/pull/7826)) (by [@kamil-sienkiewicz-asi](https://github.com/kamil-sienkiewicz-asi))
+- Skip `undefined` properties during worker serialization ([#7801](https://github.com/maplibre/maplibre-gl-js/pull/7801)) (by [@xavierjs](https://github.com/xavierjs))
+- Fix cross-origin module worker loading to preserve ESM semantics ([#7796](https://github.com/maplibre/maplibre-gl-js/pull/7796)) (by [@dangkyokhoang](https://github.com/dangkyokhoang))
+- Fix conflicting reloads of tiles causing an error in `queryRenderedFeatures` ([#7765](https://github.com/maplibre/maplibre-gl-js/pull/7765)) (by [@ckolin](https://github.com/ckolin))
+- Fix a race condition in geojson source after init and fast update data ([#7734](https://github.com/maplibre/maplibre-gl-js/issues/7734)) (by [@HarelM](https://github.com/HarelM))
+- Fix camera jump on dragend with globe + terrain at low pitch ([#7736](https://github.com/maplibre/maplibre-gl-js/pull/7736)) (by [@kodeezabdullah](https://github.com/kodeezabdullah))
+- Fix web font rendering by awaiting document.fonts.load() before TinySDF instantiation ([#7735](https://github.com/maplibre/maplibre-gl-js/pull/7735)) (by [@kodeezabdullah](https://github.com/kodeezabdullah))
+- Remove the framebuffer completeness check that threw an unhandled `Framebuffer is not complete` error on transient GPU resource loss (e.g. when a tab wakes from sleep); incomplete framebuffers now self-heal on the next frame instead ([#7303](https://github.com/maplibre/maplibre-gl-js/pull/7303)) (by [@johanrd](https://github.com/johanrd))
+- Fix handling cross-origin blob URL in Ajax utils ([#7675](https://github.com/maplibre/maplibre-gl-js/pull/7675)) (by [@katemihalikova](https://github.com/katemihalikova))
+- Avoid TypeErrors from style methods while the WebGL context is lost ([#7710](https://github.com/maplibre/maplibre-gl-js/issues/7710)) (by [@cyphercodes](https://github.com/cyphercodes))
+- querySourceFeatures() throws 'Block overruns tile' on overzoomed MLT tiles because the reported encoding doesn't match the re-encoded MVT data ([#7707](https://github.com/maplibre/maplibre-gl-js/pull/7707)) (by [@ted-piotrowski](https://github.com/ted-piotrowski))
+- Fix geometry length check for polygons and lines in LineBucket after duplicate vertex trimming ([#7638](https://github.com/maplibre/maplibre-gl-js/pull/7638)) (by [@widefire](https://github.com/widefire))
+- `line-dasharray` step transition lags one zoom level when the step's branches are data-driven ([#7705](https://github.com/maplibre/maplibre-gl-js/pull/7705)) (by [@lucaswoj](https://github.com/lucaswoj))
+- Fix feature state bulk remove + per-id set not removing the state of the first feature ([#7554](https://github.com/maplibre/maplibre-gl-js/pull/7554)) (by [@xavierjs](https://github.com/xavierjs))
+- Remove error when actor doesn't have a registered message type for better usability of custom messages in workers ([#7589](https://github.com/maplibre/maplibre-gl-js/issues/7589)) (by [@HarelM](https://github.com/HarelM))
+- Auto-load worker module for CDN usage ([#7595](https://github.com/maplibre/maplibre-gl-js/pull/7595)) (by [@birkskyum](https://github.com/birkskyum))
+- Fix a large number of feature state keys leading to zoom lag when loading cached tiles ([#7590](https://github.com/maplibre/maplibre-gl-js/pull/7590)) (by [@xavierjs](https://github.com/xavierjs))
+- Fix issue when map's max zoom and source max zoom are close to each other ([#7567](https://github.com/maplibre/maplibre-gl-js/issues/7567)) (by [@HarelM](https://github.com/HarelM))
+
+## 6.0.0-22
+
+### ✨ Features and improvements
+
+- Validate the terrain passed to `map.setTerrain`, which was previously applied unchecked ([#7941](https://github.com/maplibre/maplibre-gl-js/pull/7941)) (by [@HarelM](https://github.com/HarelM))
+- Improve runtime error warnings to point at the offending style location (e.g. `layers[3].paint.line-color`, `layers[3].filter`) instead of just logging the bare error message ([#7869](https://github.com/maplibre/maplibre-gl-js/pull/7869)) (by [@CommanderStorm](https://github.com/CommanderStorm))
+- ⚠️ Interpolate the light position in spherical coordinates instead of cartesian ones, so that a transition keeps its radial distance. ([#7919](https://github.com/maplibre/maplibre-gl-js/pull/7919)) (by [@HarelM](https://github.com/HarelM))
+
+### 🐞 Bug fixes
+
+- Log style validation warnings instead of treating them as errors, so that a filter mixing legacy and expression syntax no longer aborts the style load and blanks the map ([#7941](https://github.com/maplibre/maplibre-gl-js/pull/7941)) (by [@HarelM](https://github.com/HarelM))
+- Validate `raster-dem` sources passed to `map.addSource`, which were previously skipped. Stop a source type the style spec has no schema for, such as one registered with `addSourceType`, from failing the whole style. Previously only `canvas` was let through ([#7941](https://github.com/maplibre/maplibre-gl-js/pull/7941)) (by [@HarelM](https://github.com/HarelM))
+
+## 6.0.0-21
+
+### ✨ Features and improvements
+
+- Improve terrain render-to-texture preparation performance by skipping sources that are not rendered to terrain textures ([#7863](https://github.com/maplibre/maplibre-gl-js/pull/7863)) (by [@DoFabien](https://github.com/DoFabien))
+- Improve terrain min/max elevation lookup performance by reading the DEM's own min and max instead of preparing its GPU terrain data ([#7871](https://github.com/maplibre/maplibre-gl-js/pull/7871)) (by [@DoFabien](https://github.com/DoFabien))
+- Add `Map.setMissingStyleImageResolver` for resolving missing style images with sync or async callbacks ([#7850](https://github.com/maplibre/maplibre-gl-js/pull/7850)) (by [@birkskyum](https://github.com/birkskyum))
+- ⚠️ Stop allowing `styleimagemissing` listeners to resolve the current image request; use `Map.setMissingStyleImageResolver` instead ([#7892](https://github.com/maplibre/maplibre-gl-js/issues/7892)) (by [@birkskyum](https://github.com/birkskyum))
+- Add `RasterTileSource#setPremultiplyAlpha(false)` to preserve raw RGBA tile values when alpha is used for data instead of opacity ([#7235](https://github.com/maplibre/maplibre-gl-js/pull/7235)) (by [@plantain](https://github.com/plantain))
+
+## 6.0.0-20
+
+### ✨ Features and improvements
+
+- ⚠️ `Map` now composes a `Camera` instead of extending it (`Map` extends `Evented` directly and forwards the camera API). The internal `map.transform` was removed — use map's public API instead or open a PR if you need something that's not exposed. Removed the internal `transform.getMatrixForModel` helper ([#7800](https://github.com/maplibre/maplibre-gl-js/pull/7800)) (by [@HarelM](https://github.com/HarelM))
+
+### 🐞 Bug fixes
+
+- Fix `line-layer-opacity`/`fill-layer-opacity` clipping away a subsequent layer that shares the same source ([#7867](https://github.com/maplibre/maplibre-gl-js/pull/7867)) (by [@CommanderStorm](https://github.com/CommanderStorm))
+- Fix camera jump in flyTo when minZoom is set ([#7743](https://github.com/maplibre/maplibre-gl-js/pull/7743)) (by [@YuChunTsao](https://github.com/YuChunTsao))
+
+## 6.0.0-19
+
+### ✨ Features and improvements
+
+- Drop the archived `@mapbox/whoots-js` dependency by inlining its single `getTileBBox` helper ([#7838](https://github.com/maplibre/maplibre-gl-js/pull/7838)) (by [@qorexdevs](https://github.com/qorexdevs))
+- Debounce `setImages` broadcast to once per animation frame, fixing O(n²) serialization overhead when adding many images ([#7614](https://github.com/maplibre/maplibre-gl-js/pull/7614)) (by [@bradymadden97](https://github.com/bradymadden97))
+
+### 🐞 Bug fixes
+
+- Fix stale terrain depth and coordinate framebuffers when terrain tiles change without camera movement ([#7812](https://github.com/maplibre/maplibre-gl-js/pull/7812)) (by [@DoFabien](https://github.com/DoFabien))
+
+## 6.0.0-18
+
+### ✨ Features and improvements
+
+- Improve terrain rendering performance by avoiding unnecessary terrain data lookups during Mercator render-to-texture passes ([#7833](https://github.com/maplibre/maplibre-gl-js/pull/7833)) (by [@DoFabien](https://github.com/DoFabien))
+- Reduce allocation pressure while constructing DEM data and sampling terrain elevations ([#7814](https://github.com/maplibre/maplibre-gl-js/pull/7814)) (by [@DoFabien](https://github.com/DoFabien))
+- Reuse terrain DEM texture when preparing terrain ([#7813](https://github.com/maplibre/maplibre-gl-js/pull/7813)) (by [@DoFabien](https://github.com/DoFabien))
+
+### 🐞 Bug fixes
+
+- Fix a memory leak where aborting a worker request (e.g. a GeoJSON tile load cancelled while panning) left its promise pending forever, so the awaiting async frame and everything it captured was never released; `Actor.sendAsync` now rejects with an `AbortError` on abort ([#7826](https://github.com/maplibre/maplibre-gl-js/pull/7826)) (by [@kamil-sienkiewicz-asi](https://github.com/kamil-sienkiewicz-asi))
+
+## 6.0.0-17
+
+### ✨ Features and improvements
+
+- ⚠️ All map events are now real classes that are instantiated when they are fired. Renamed `MapLibreZoomEvent` to `MapBoxZoomEvent`, added the `rollstart`/`roll`/`rollend` and `style.load` (as `MapStyleLoadEvent`) events to `MapEventType`, and added event classes and type-map for `Marker`, `Popup`, `GeolocateControl` and `FullscreenControl`. Removed `MapDataEvent`: the `data`/`dataloading`/`dataabort` events are now `MapSourceDataEvent | MapStyleDataEvent`, so source data events carry the full source info (`sourceId`, `tile`, `sourceDataType`, …). Added `MapMovementEvent` as the type for all camera-transition events (`move`/`zoom`/`rotate`/`pitch`/`roll`/`drag` and their `start`/`end` variants). `Evented` is now generic over an event-type map (`Evented<EventType>`) and is `abstract`, so subclasses get strongly-typed `on`/`once`/`off` automatically without re-declaring overloads — this also types the events on `Camera`/`Style` (via `MapEventType`) and on the sources (via the new `SourceEventType`) ([#7789](https://github.com/maplibre/maplibre-gl-js/pull/7789)) (by [@HarelM](https://github.com/HarelM))
+
+### 🐞 Bug fixes
+
+- Skip `undefined` properties during worker serialization ([#7801](https://github.com/maplibre/maplibre-gl-js/pull/7801)) (by [@xavierjs](https://github.com/xavierjs))
+
+## 6.0.0-16
+
+### ✨ Features and improvements
+
+- ⚠️ Update maplibre-gl-style-spec to version 25, which has a breaking change in legacy expression validation ([#7792](https://github.com/maplibre/maplibre-gl-js/issues/7792)) (by [@HarelM](https://github.com/HarelM))
+
+### 🐞 Bug fixes
+
+- Fix cross-origin module worker loading to preserve ESM semantics ([#7796](https://github.com/maplibre/maplibre-gl-js/pull/7796)) (by [@dangkyokhoang](https://github.com/dangkyokhoang))
+
+## 6.0.0-15
+
+### ✨ Features and improvements
+
+- Add `fill-layer-opacity` and `line-layer-opacity` paint properties, which apply opacity to the entire layer output uniformly ([#7570](https://github.com/maplibre/maplibre-gl-js/pull/7570)) (by [@CommanderStorm](https://github.com/CommanderStorm))
+- Build main and worker in same build context to extract shared chunk ([#7745](https://github.com/maplibre/maplibre-gl-js/pull/7745)) (by [@dangkyokhoang](https://github.com/dangkyokhoang))
+
+### 🐞 Bug fixes
+
+- Fix conflicting reloads of tiles causing an error in `queryRenderedFeatures` ([#7765](https://github.com/maplibre/maplibre-gl-js/pull/7765)) (by [@ckolin](https://github.com/ckolin))
+
+## 6.0.0-14
+
+### ✨ Features and improvements
+
+- Revert the `line-opacity`-driven offscreen rendering introduced in [#7490](https://github.com/maplibre/maplibre-gl-js/pull/7490). The overlap-artefact fix is now driven by `line-layer-opacity` instead ([#7764](https://github.com/maplibre/maplibre-gl-js/pull/7764)) (by [@CommanderStorm](https://github.com/CommanderStorm))
+- ⚠️ Removed the remaining mapbox references in the code and in the tests. This changes the `#pragma mapbox` to `#pragma maplibre` in case you have shader code that relied on it. ([#7761](https://github.com/maplibre/maplibre-gl-js/issues/7761)) (by [@HarelM](https://github.com/HarelM))
+
+### 🐞 Bug fixes
+
+- Fix a race condition in geojson source after init and fast update data ([#7734](https://github.com/maplibre/maplibre-gl-js/issues/7734)) (by [@HarelM](https://github.com/HarelM))
+
+## 6.0.0-13
+
+### ✨ Features and improvements
+
+- Improve `ProjectionData` matrix backing types for renderer and custom layer projection matrices ([#6316](https://github.com/maplibre/maplibre-gl-js/issues/6316)) (by [@cat0825](https://github.com/cat0825))
+
+### 🐞 Bug fixes
+
+- Fix camera jump on dragend with globe + terrain at low pitch ([#7736](https://github.com/maplibre/maplibre-gl-js/pull/7736)) (by [@kodeezabdullah](https://github.com/kodeezabdullah))
+- Fix web font rendering by awaiting document.fonts.load() before TinySDF instantiation ([#7735](https://github.com/maplibre/maplibre-gl-js/pull/7735)) (by [@kodeezabdullah](https://github.com/kodeezabdullah))
+- Remove the framebuffer completeness check that threw an unhandled `Framebuffer is not complete` error on transient GPU resource loss (e.g. when a tab wakes from sleep); incomplete framebuffers now self-heal on the next frame instead ([#7303](https://github.com/maplibre/maplibre-gl-js/pull/7303)) (by [@johanrd](https://github.com/johanrd))
+- ⚠️ Disable icon scaling with offset, this is a render breaking change which we have decided to incorporate in both maplibre-gl-js and maplibre-native ([#7742](https://github.com/maplibre/maplibre-gl-js/issues/7742)) (by [@springmeyer](https://github.com/springmeyer) and [@HarelM](https://github.com/HarelM))
+
+## 6.0.0-12
+
+### ✨ Features and improvements
+
+- Optimization: vertex shader opacity culling for lines and fills ([#7711](https://github.com/maplibre/maplibre-gl-js/pull/7711)) (by [@xavierjs](https://github.com/xavierjs))
+
+### 🐞 Bug fixes
+
+- Fix handling cross-origin blob URL in Ajax utils ([#7675](https://github.com/maplibre/maplibre-gl-js/pull/7675)) (by [@katemihalikova](https://github.com/katemihalikova))
+- Avoid TypeErrors from style methods while the WebGL context is lost ([#7710](https://github.com/maplibre/maplibre-gl-js/issues/7710)) (by [@cyphercodes](https://github.com/cyphercodes))
+- querySourceFeatures() throws 'Block overruns tile' on overzoomed MLT tiles because the reported encoding doesn't match the re-encoded MVT data ([#7707](https://github.com/maplibre/maplibre-gl-js/pull/7707)) (by [@ted-piotrowski](https://github.com/ted-piotrowski))
+- Fix geometry length check for polygons and lines in LineBucket after duplicate vertex trimming ([#7638](https://github.com/maplibre/maplibre-gl-js/pull/7638)) (by [@widefire](https://github.com/widefire))
+- `line-dasharray` step transition lags one zoom level when the step's branches are data-driven ([#7705](https://github.com/maplibre/maplibre-gl-js/pull/7705)) (by [@lucaswoj](https://github.com/lucaswoj))
+
+## 6.0.0-11
+
+### ✨ Features and improvements
+
+- Use a shared FBO for the terrain cache render to texture ([#7637](https://github.com/maplibre/maplibre-gl-js/pull/7637)) (by [@xavierjs](https://github.com/xavierjs))
+- Use `flat` to opt out of interpolation for constant shader varyings ([#7661](https://github.com/maplibre/maplibre-gl-js/pull/7661)) (by [@birkskyum](https://github.com/birkskyum))
+
+## 6.0.0-10
+
+### ✨ Features and improvements
+
+- Replace texImage2D with texStorage2D for immutable textures ([#7643](https://github.com/maplibre/maplibre-gl-js/pull/7643)) (by [@birkskyum](https://github.com/birkskyum))
+- Enable mipmaps for non-power-of-two raster tiles, reducing aliasing at high pitch ([#7641](https://github.com/maplibre/maplibre-gl-js/pull/7641)) (by [@birkskyum](https://github.com/birkskyum))
+- Use GLSL ES 3.00 layout qualifiers for vertex attribute locations, replacing runtime `bindAttribLocation` calls ([#7644](https://github.com/maplibre/maplibre-gl-js/pull/7644)) (by [@birkskyum](https://github.com/birkskyum))
+
+## 6.0.0-9
+
+### ✨ Features and improvements
+
+- Adopt isolatedDeclarations and switch dts emitter from tsgo to oxc ([#7566](https://github.com/maplibre/maplibre-gl-js/pull/7566)) (by [@birkskyum](https://github.com/birkskyum))
+
+### 🐞 Bug fixes
+
+- Fix feature state bulk remove + per-id set not removing the state of the first feature ([#7554](https://github.com/maplibre/maplibre-gl-js/pull/7554)) (by [@xavierjs](https://github.com/xavierjs))
+- Remove error when actor doesn't have a registered message type for better usability of custom messages in workers ([#7589](https://github.com/maplibre/maplibre-gl-js/issues/7589)) (by [@HarelM](https://github.com/HarelM))
+- Auto-load worker module for CDN usage ([#7595](https://github.com/maplibre/maplibre-gl-js/pull/7595)) (by [@birkskyum](https://github.com/birkskyum))
+- Fix a large number of feature state keys leading to zoom lag when loading cached tiles ([#7590](https://github.com/maplibre/maplibre-gl-js/pull/7590)) (by [@xavierjs](https://github.com/xavierjs))
+
+## 6.0.0-8
+
+### ✨ Features and improvements
+
+- Improve 3D terrain performance ([#7549](https://github.com/maplibre/maplibre-gl-js/pull/7549)) (by [@lucaswoj](https://github.com/lucaswoj))
+
+## 6.0.0-7
+
+### ✨ Features and improvements
+
+- Replace dts-bundle-generator with rolldown-plugin-dts for 78.2x faster .d.ts generation. ([#7564](https://github.com/maplibre/maplibre-gl-js/pull/7564)) (by [@birkskyum](https://github.com/birkskyum))
+- Replace ts-node with Node 24's native TypeScript support for build scripts. ([#7565](https://github.com/maplibre/maplibre-gl-js/pull/7565)) (by [@birkskyum](https://github.com/birkskyum))
+- Bump typescript to v7 beta - 3.5x faster typecheck ([#7556](https://github.com/maplibre/maplibre-gl-js/pull/7556)) (by [@birkskyum](https://github.com/birkskyum))
+
+### 🐞 Bug fixes
+
+- ⚠️ Fix transparent, overlapping lines creating artefacts. This is fixed for `line-opacity`, but purposefully not for transparent `line-color` properties, thus still allowing transparent colors to stack their effect. ([#7490](https://github.com/maplibre/maplibre-gl-js/pull/7490)) (by [@CommanderStorm](https://github.com/CommanderStorm))
+- Fix issue when map's max zoom and source max zoom are close to each other ([#7567](https://github.com/maplibre/maplibre-gl-js/issues/7567)) (by [@HarelM](https://github.com/HarelM))
+
+## 6.0.0-6
+
+### ✨ Features and improvements
+
+- Add a new map creation option, `terrainSkirtLength`, which allows the removal of visually unappealing vertical artifacts when using a terrain along with a transparent background ([#7523](https://github.com/maplibre/maplibre-gl-js/pull/7523)) (by [@safwat-halaby](https://github.com/safwat-halaby))
+- Bundle with Rolldown instead of Rollup ([#7555](https://github.com/maplibre/maplibre-gl-js/pull/7555)) (by [@birkskyum](https://github.com/birkskyum))
+- Optimization for Feature State: Replace String-Indexed Object with Array (up to 3.4X speedup) ([#7550](https://github.com/maplibre/maplibre-gl-js/pull/7550)) (by [@xavierjs](https://github.com/xavierjs))
+
+## 6.0.0-5
+
+### ✨ Features and improvements
+
+- ⚠️ Switch to an ESM-only distribution (`maplibre-gl.mjs`). The UMD bundles (`maplibre-gl.js`, `maplibre-gl-csp.js`) are no longer published. The CSP-specific bundle is also dropped: the ESM build loads its worker as a real URL, so `worker-src blob:` is no longer required. Consumers using `<script src=".../maplibre-gl.js">` must switch to `<script type="module">`, and consumers using `import maplibregl from 'maplibre-gl'` must switch to `import * as maplibregl from 'maplibre-gl'` or named imports. See the docs ESM section for migration steps. ([#6254](https://github.com/maplibre/maplibre-gl-js/pull/6254)) (by [@birkskyum](https://github.com/birkskyum))
+
+## 6.0.0-4
+
+### ✨ Features and improvements
+
+- ⚠️ `zoomLevelsToOverscale` default value was changed to 4 to support better handling of high level zoom with dense labels. This might have a side effect of changing a bit the results of `queryRenderedFeatures` and some rendering of polygon center label. To revert this change, set the value to `undefined` ([#7537](https://github.com/maplibre/maplibre-gl-js/issues/7537)) (by [@HarelM](https://github.com/HarelM))
+
+## 6.0.0-3
+
+### ✨ Features and improvements
+
+- ⚠️ Remove the second parameter from `GeoJSONSource.setData` (`waitForCompletion`) and remove the return value of `this` to allow future changes to the API ([#7538](https://github.com/maplibre/maplibre-gl-js/issues/7538)) (by [@HarelM](https://github.com/HarelM))
+- ⚠️ The TypeScript target has been updated to ES2022.
+  This results in smaller bundles and improved runtime performance by relying on modern JavaScript features and reducing transpilation. Consumers targeting browsers or using some tooling released before 2022 may need to transpile MapLibre or update. This change also aligns all internal build configurations to a single target instead of ES2016 + ES2019, avoiding inconsistencies in emitted code. ([#7404](https://github.com/maplibre/maplibre-gl-js/pull/7404)) (by [@CommanderStorm](https://github.com/CommanderStorm))
+
+## 6.0.0-2
+
+### ✨ Features and improvements
+
+- ⚠️ WebGL (v1) support has been removed; WebGL2 is now required.
+  In practical terms, this will not change how you interact with the map.
+  This enables performance improvements (e.g. line opacity), Terrain3D enhancements, and several bug fixes.
+  WebGL2 support has been widely available for years, and usage of the legacy path had plateaued, so maintaining it no longer justified the added complexity.
+  To ease this breaking change, we have also refactored how we handle the case that no webgl is available (e.g. due to browser restrictions).
+  You can now listen to the webgl error via `.on("error")`.
+  See [caniuse.com/webgl2](https://caniuse.com/webgl2) for ecosystem support and [our RFC for details](https://github.com/maplibre/maplibre-gl-js/discussions/6017). ([#7453](https://github.com/maplibre/maplibre-gl-js/pull/7453)) (by [@CommanderStorm](https://github.com/CommanderStorm))
+
+## 6.0.0-1
+
+### ✨ Features and improvements
+
+- ⚠️ Support geojson nested objects, this is a breaking change as it encodes `__$json__` before properties that used to be an object. It also parses them back, but this is still a breaking change if you assumed this bug existed. ([#6992](https://github.com/maplibre/maplibre-gl-js/pull/6992)) (by [@HarelM](https://github.com/HarelM))
+- ⚠️ Improve types for `{get,set}LayoutProperty`, `{get,set}PaintProperty` to be the actual type instead of `string`/`any` ([#7481](https://github.com/maplibre/maplibre-gl-js/pull/7481)) (by [@CommanderStorm](https://github.com/CommanderStorm))
+
+## 6.0.0-0
+
+### ✨ Features and improvements
+
+- ⚠️ Refactored the `Hash`-based location control (the option that syncs map state to the URL like `#map=5/1/2`) to use `URLSearchParams` internally. This improves extensibility for custom use cases, but may break existing code that relies on the previous implementation. It also changes how certain edge cases are parsed—for example, strings like `#10%2F3.00%2F-1.00` are now accepted, and hashes like `#foo` are normalized to `#foo=`. ([#7073](https://github.com/maplibre/maplibre-gl-js/pull/7073)) (by [@CommanderStorm](https://github.com/CommanderStorm))
+- Expose `getProjectionData` function in custom layer args objects ([#7471](https://github.com/maplibre/maplibre-gl-js/pull/7471)) (by [@kubapelc](https://github.com/kubapelc))
+- Marked package `sideEffects` as CSS-only in package metadata, which may improve tree-shaking and reduce bundle size in some bundlers ([#7258](https://github.com/maplibre/maplibre-gl-js/pull/7258)) (by [@CommanderStorm](https://github.com/CommanderStorm))
+
+## 5.24.1
+
+### 🐞 Bug fixes
+
+- Fix an unclosed disallowed tag in one attribution erasing the other attributions, by sanitizing each attribution before joining them ([#8571](https://github.com/maplibre/maplibre-gl-js/pull/8571)) (by [@sx4im](https://github.com/sx4im))
+- Sanitize attribution with an allow list of tags and attributes rather than a list of known-dangerous ones ([#8532](https://github.com/maplibre/maplibre-gl-js/pull/8532)) (by [@HarelM](https://github.com/HarelM))
+- Insert sanitized attribution HTML as DOM nodes instead of re-parsing a serialized string ([#8528](https://github.com/maplibre/maplibre-gl-js/pull/8528)) (by [@cherenkov](https://github.com/cherenkov))
+- Fix DOM sanitization for iframe and srcdoc ([#8396](https://github.com/maplibre/maplibre-gl-js/pull/8396)) (by [@HarelM](https://github.com/HarelM))
+- Fix `DOM.sanitize` leaving dangerous attributes behind when multiple consecutive attributes are present ([#8189](https://github.com/maplibre/maplibre-gl-js/pull/8189)) (by [@0xKirisame](https://github.com/0xKirisame))
+
+## 5.24.0
+
+### ✨ Features and improvements
+
+- GPU performance optimization: Render halo and glyph in a single pass (-40% Time Reduction) ([#7436](https://github.com/maplibre/maplibre-gl-js/pull/7436)) (by [@xavierjs](https://github.com/xavierjs))
+- Optimize matrix inversions and reduce GPU stalls ([#7367](https://github.com/maplibre/maplibre-gl-js/pull/7367)) (by [@xavierjs](https://github.com/xavierjs))
+
+### 🐞 Bug fixes
+
+- Fix `Popup` not updating its position when switching between terrain/globe projections ([#7468](https://github.com/maplibre/maplibre-gl-js/pull/7468)) (by [@CommanderStorm](https://github.com/CommanderStorm))
+- Skip fog computation when fog opacity is zero ([#7476](https://github.com/maplibre/maplibre-gl-js/pull/7476)) (by [@CommanderStorm](https://github.com/CommanderStorm))
+
+## 5.23.0
+
+### ✨ Features and improvements
+
+- Add `touchZoomRotate.setZoomRate()` and `touchZoomRotate.setZoomThreshold()` to customize touch zoom speed and pinch sensitivity ([#7271](https://github.com/maplibre/maplibre-gl-js/issues/7271)) (by [@itisyb](https://github.com/itisyb))
+- Improve ability to communicate with imported scripts in workers and use `makeRequest` in workers as well ([#7451](https://github.com/maplibre/maplibre-gl-js/issues/7451)) (by [@HarelM](https://github.com/HarelM))
+- Allow `opacity` and `opacityWhenCovered` in `Marker` and `MarkerOptions` to accept `number` in addition to `string`, and add `maplibregl-marker-covered` CSS class to `Marker` element when covered by 3D terrain or a globe ([#7433](https://github.com/maplibre/maplibre-gl-js/issues/7433)) (by [@YuChunTsao](https://github.com/YuChunTsao))
+- Add a bench for terrain rendering and fix `_demMatrixCache` lookup being wasted cycles by actually using the cache ([#7400](https://github.com/maplibre/maplibre-gl-js/pull/7400)) (by [@CommanderStorm](https://github.com/CommanderStorm))
+
+### 🐞 Bug fixes
+
+- Fix polygon text label placement drifting far from center for convex polygons at high zoom due to coordinate rounding in geojson-vt ([#7380](https://github.com/maplibre/maplibre-gl-js/pull/7380)) (by [@CommanderStorm](https://github.com/CommanderStorm))
+- Ensure that a successful ArrayBuffer response from a custom protocol that is null/undefined is set to an empty ArrayBuffer ([#7427](https://github.com/maplibre/maplibre-gl-js/pull/7427)) (by [@neodescis](https://github.com/neodescis))
+- Fix error in `_contextRestored` when map was initialized without a style ([#7432](https://github.com/maplibre/maplibre-gl-js/issues/7432)) (by [@mvanhorn](https://github.com/mvanhorn))
+- Fix issue with the cache used for zoomLevelsToOverscale feature ([#7450](https://github.com/maplibre/maplibre-gl-js/issues/7450)) (by [@HarelM](https://github.com/HarelM))
+- Update stylelint and fix old issues with the CSS (mainly change rgb to use spaces) ([#7365](https://github.com/maplibre/maplibre-gl-js/issues/7365)) (by [@HarelM](https://github.com/HarelM))
+
+## 5.22.0
+
+### ✨ Features and improvements
+
+- Make `line-cap`, `line-miter-limit`, and `line-round-limit` data-driven properties, allowing per-feature values ([#7351](https://github.com/maplibre/maplibre-gl-js/pull/7351)) (by [@CommanderStorm](https://github.com/CommanderStorm))
+- GPU performance optimization: early culling of transparent symbols in vertex shaders ([#7364](https://github.com/maplibre/maplibre-gl-js/pull/7364)) (by [@xavierjs](https://github.com/xavierjs))
+- Add example showing how to measure map performance using built-in events (`load`, `idle`, `render`) ([#7077](https://github.com/maplibre/maplibre-gl-js/pull/7077)) (by [@CommanderStorm](https://github.com/CommanderStorm))
+- UX: Clarify error message language when layout and paint properties are confused in `setPaintProperty` or `setLayoutProperty` ([#6954](https://github.com/maplibre/maplibre-gl-js/pull/6954), [#7381](https://github.com/maplibre/maplibre-gl-js/pull/7381)) (by [@Willjfield](https://github.com/Willjfield) and [@CommanderStorm](https://github.com/CommanderStorm))
+
+### 🐞 Bug fixes
+
+- Make `fitBounds` and `fitScreenCoordinates` respect the `zoomSnap` map option by snapping the zoom level down to keep bounds fully visible ([#7332](https://github.com/maplibre/maplibre-gl-js/issues/7332)) (by [@CommanderStorm](https://github.com/CommanderStorm))
+- Make `jumpTo`, `easeTo`, and `flyTo` respect the `zoomSnap` map option by snapping the zoom level to the nearest valid increment ([#7333](https://github.com/maplibre/maplibre-gl-js/issues/7333), [#7338](https://github.com/maplibre/maplibre-gl-js/pull/7338)) (by [@CommanderStorm](https://github.com/CommanderStorm))
+- Fix `setState` crash when switching styles while globe projection is active ([#7314](https://github.com/maplibre/maplibre-gl-js/issues/7314)) (by [@ashwinuae](https://github.com/ashwinuae))
+- Prevent crashes when calling `map.remove()` immediately after creation by canceling in-flight style URL loads ([#7368](https://github.com/maplibre/maplibre-gl-js/pull/7368)) (by [@CommanderStorm](https://github.com/CommanderStorm))
+- Fixed symbol collision flickering by adding tolerance to GridIndex AABB comparison ([#7360](https://github.com/maplibre/maplibre-gl-js/issues/7360)) (by [@kkokkojeong](https://github.com/kkokkojeong))
+- Fix `fitBounds` ignoring `maxZoom` option in `vertical-perspective` projection ([#7372](https://github.com/maplibre/maplibre-gl-js/issues/7372)) (by [@CommanderStorm](https://github.com/CommanderStorm))
+- Prevent stale async style loads from completing after style clear ([#7378](https://github.com/maplibre/maplibre-gl-js/pull/7378)) (by [@Lievesley](https://github.com/Lievesley))
+- Fix broken example for `fill-pattern` ([#7326](https://github.com/maplibre/maplibre-gl-js/pull/7326)) (by [@k-yle](https://github.com/k-yle))
+
+## 5.21.1
+
+### 🐞 Bug fixes
+
+- Add missing `promoteId` parameter to geojson worker and refactor communication object ([#7320](https://github.com/maplibre/maplibre-gl-js/issues/7320)) (by [@HarelM](https://github.com/HarelM))
+
+## 5.21.0
+
+### ✨ Features and improvements
+
+- Add compatibility for ES2020 ([#7283](https://github.com/maplibre/maplibre-gl-js/pull/7283)) (by [@claudiobgit](https://github.com/claudiobgit))
+- Add `referrerPolicy` option to `RequestParameters` to allow controlling the referrer policy for tile requests ([#7278](https://github.com/maplibre/maplibre-gl-js/issues/7278)) (by [@Bingtagui404](https://github.com/Bingtagui404))
+- Wait for the GPU to finish its callstack for rendering benchmarks ([#7285](https://github.com/maplibre/maplibre-gl-js/pull/7285)) (by [@xavierjs](https://github.com/xavierjs))
+- Remove Edge 18 WebP detection workaround; always send `Accept: image/webp` header for image requests ([#7293](https://github.com/maplibre/maplibre-gl-js/pull/7293)) (by [@johanrd](https://github.com/johanrd))
+- Remove legacy browser compatibility code targeting IE11 and pre-2016 browsers ([#7294](https://github.com/maplibre/maplibre-gl-js/pull/7294)) (by [@johanrd](https://github.com/johanrd))
+- Remove legacy `DOM.remove()` and `DOM.mouseButton()` wrappers; use native APIs directly (baseline 2015) ([#7295](https://github.com/maplibre/maplibre-gl-js/pull/7295)) (by [@johanrd](https://github.com/johanrd))
+- Make `setTransformRequest` accept an async function in addition to a sync function. ([#7184](https://github.com/maplibre/maplibre-gl-js/issues/7184)) (by [@kikuomax](https://github.com/kikuomax))
+
+### 🐞 Bug fixes
+
+- Fix incorrect popup location in case of terrain and `jumpTo` ([#7267](https://github.com/maplibre/maplibre-gl-js/issues/7267)) (by [@HarelM](https://github.com/HarelM))
+- Fix memory leak in VideoSource: remove `playing` event listener and pause video on source removal ([#7279](https://github.com/maplibre/maplibre-gl-js/pull/7279)) (by [@johanrd](https://github.com/johanrd))
+- Fix memory leak where typed array views retained StructArray buffers after GPU upload, preventing garbage collection ([#7280](https://github.com/maplibre/maplibre-gl-js/pull/7280)) (by [@johanrd](https://github.com/johanrd))
+- Fix raster DEM tiles getting stuck in `"reloading"` state ([#7284](https://github.com/maplibre/maplibre-gl-js/pull/7284)) (by [@katemihalikova](https://github.com/katemihalikova))
+- Fix `GeolocateControl` leaking a `movestart` listener on the map after removal, which could also crash if the control was in active tracking state when removed ([#7286](https://github.com/maplibre/maplibre-gl-js/pull/7286)) (by [@johanrd](https://github.com/johanrd))
+- Cap tile texture reuse pool to prevent unbounded VRAM growth during rapid zoom/pan ([#7289](https://github.com/maplibre/maplibre-gl-js/pull/7289)) (by [@johanrd](https://github.com/johanrd))
+- Fix Marker `click` listener not removed on `remove()`, leaking the handler added in #7028 ([#7287](https://github.com/maplibre/maplibre-gl-js/pull/7287)) (by [@johanrd](https://github.com/johanrd))
+- Fix Terrain GPU resource leak: free FBO, textures, and meshes when terrain is disabled via `setTerrain(null)` ([#7288](https://github.com/maplibre/maplibre-gl-js/pull/7288)) (by [@johanrd](https://github.com/johanrd))
+- Guard against partial layout in `PauseablePlacement` ([#7079](https://github.com/maplibre/maplibre-gl-js/pull/7079)) (by [@garethbowker](https://github.com/garethbowker))
+- Fix missing tile encoding for MLT queryRenderedFeatures ([#7056](https://github.com/maplibre/maplibre-gl-js/pull/7056)) (by [@dannote](https://github.com/dannote) and [@ted-piotrowski](https://github.com/ted-piotrowski))
+- Fix 3D Tiles example ([#7275](https://github.com/maplibre/maplibre-gl-js/pull/7275)) (by [@hh-hang](https://github.com/hh-hang))
+
+## 5.20.2
+
+### 🐞 Bug fixes
+
+- Fix updating GeoJSON when using diff update by updating geojson-vt package ([#7257](https://github.com/maplibre/maplibre-gl-js/issues/7257)) (by [@HarelM](https://github.com/HarelM))
+
 ## 5.20.1
 
 ### 🐞 Bug fixes
 
-- Fix cannot read properties of undefined (reading 'range') by updating geojson-vt package ([#7245](https://github.com/maplibre/maplibre-gl-js/issues/7245)) (by [@HarelM](https://github.com/HarelM))
-- Fix a bug where `raster-resampling: nearest` was not applied as expected ([#7247](https://github.com/maplibre/maplibre-gl-js/pull/7247)) (by [@yano-h](https://github.com/yano-h))
+- Fix `Cannot read properties of undefined (reading 'range')` error by updating geojson-vt package ([#7245](https://github.com/maplibre/maplibre-gl-js/issues/7245)) (by [@HarelM](https://github.com/HarelM))
+- Fix a bug where `raster-resampling: nearest` was not applied as expected ([#7247](https://github.com/maplibre/maplibre-gl-js/pull/7247)) (by [@HiroyukiYANO](https://github.com/HiroyukiYANO))
 
 ## 5.20.0
 
 ### ✨ Features and improvements
 
-- Add Etag unmodified support to optimize vector tile reloading ([#7074](https://github.com/maplibre/maplibre-gl-js/pull/7074)) (by [@rivkamatan](https://github.com/rivkamatan and [@wayofthefuture](https://github.com/wayofthefuture))
+- Add Etag unmodified support to optimize vector tile reloading ([#7074](https://github.com/maplibre/maplibre-gl-js/pull/7074)) (by [@rivkamatan](https://github.com/rivkamatan) and [@wayofthefuture](https://github.com/wayofthefuture))
 - Add `boxZoom.boxZoomEnd` option to customize the action after Shift-drag box selection ([#6397](https://github.com/maplibre/maplibre-gl-js/issues/6397)) (by [@itisyb](https://github.com/itisyb))
-- Implement `resampling` paint property for raster, hillshade, and color-relief layers ([#7074](https://github.com/maplibre/maplibre-gl-js/pull/7194)) (by [@larsmaxfield](https://github.com/larsmaxfield))
+- Implement `resampling` paint property for raster, hillshade, and color-relief layers ([#7194](https://github.com/maplibre/maplibre-gl-js/pull/7194)) (by [@larsmaxfield](https://github.com/larsmaxfield))
 - Add updateable support for GeoJSON-VT ([#7172](https://github.com/maplibre/maplibre-gl-js/issues/7172)) (by [@wayofthefuture](https://github.com/wayofthefuture) and [@HarelM](https://github.com/HarelM))
 - Add example for 3D Tiles using three.js ([#7198](https://github.com/maplibre/maplibre-gl-js/pull/7198)) (by [@hh-hang](https://github.com/hh-hang))
+- Add `MapLibreMap` as an alias of the `Map` class, so it does not clash with JavaScript's built-in `Map` ([#7171](https://github.com/maplibre/maplibre-gl-js/pull/7171)) (by [@kanweiwei](https://github.com/kanweiwei))
 
 ### 🐞 Bug fixes
 
-- Fix: Distance to tile is calculated incorrectly in globe projection for high pitch angles ([#7219](https://github.com/maplibre/maplibre-gl-js/issues/7219)) (by [@jtfedd](https://github.com/jtfedd))
-- Fix: Tiles are not cleared when using vector tile source `setUrl/setTiles` ([#7185](https://github.com/maplibre/maplibre-gl-js/issues/7185)) (by [@madoci](https://github.com/madoci))
-- Fix: Allow opaque origins ("null") in Actor message filtering ([#7047](https://github.com/maplibre/maplibre-gl-js/pull/7047)) (by [@pcardinal](https://github.com/pcardinal))
+- Fix distance to tile being calculated incorrectly in globe projection for high pitch angles ([#7219](https://github.com/maplibre/maplibre-gl-js/issues/7219)) (by [@jtfedd](https://github.com/jtfedd))
+- Fix tiles not being cleared when using vector tile source `setUrl/setTiles` ([#7185](https://github.com/maplibre/maplibre-gl-js/issues/7185)) (by [@madoci](https://github.com/madoci))
+- Allow opaque origins ("null") in Actor message filtering ([#7047](https://github.com/maplibre/maplibre-gl-js/pull/7047)) (by [@pcardinal](https://github.com/pcardinal))
 
 ## 5.19.0
 
 ### ✨ Features and improvements
 
-- Change the return type of `LngLatBounds.toArray()` to use a more precise type ([#7156](https://github.com/maplibre/maplibre-gl-js/pull/7156)) (by [@n4n5](https://github.com/Its-Just-Nans))
+- Change the return type of `LngLatBounds.toArray()` to use a more precise type ([#7156](https://github.com/maplibre/maplibre-gl-js/pull/7156)) (by [@Its-Just-Nans](https://github.com/Its-Just-Nans))
 - Add `anisotropicFilterPitch` map option to set the pitch above which the anisotropic filter is applied to all raster layers, the default of which is 20° ([#7134](https://github.com/maplibre/maplibre-gl-js/issues/7134)) (by [@larsmaxfield](https://github.com/larsmaxfield))
 - Add source id to error message ([#7107](https://github.com/maplibre/maplibre-gl-js/pull/7107)) (by [@HarelM](https://github.com/HarelM))
 
 ### 🐞 Bug fixes
 
 - Fix SDF `icon-text-fit` rendering by correctly unpacking packed shader values in `symbol_sdf.vertex.glsl`, with render-test coverage ([#7141](https://github.com/maplibre/maplibre-gl-js/pull/7141), fixes [#6953](https://github.com/maplibre/maplibre-gl-js/issues/6953)) (by [@pcardinal](https://github.com/pcardinal))
-- Fix correct bounds calculation for GeoJSON with elevation ([#6963](https://github.com/maplibre/maplibre-gl-js/pull/6963)) (by [@simonmnt](https://github.com/simonmnt))
-- Fix: support elevation in bounds calculation ([#7135](https://github.com/maplibre/maplibre-gl-js/pull/7135)) (by [@simonmnt](https://github.com/simonmnt))
+- Correct bounds calculation for GeoJSON with elevation ([#6963](https://github.com/maplibre/maplibre-gl-js/pull/6963)) (by [@simonmnt](https://github.com/simonmnt))
+- Support elevation in bounds calculation ([#7135](https://github.com/maplibre/maplibre-gl-js/pull/7135)) (by [@simonmnt](https://github.com/simonmnt))
 - Fix Firefox "Alpha-premult deprecated for non-DOM uploads" warning ([#7128](https://github.com/maplibre/maplibre-gl-js/pull/7128)) (by [@birkskyum](https://github.com/birkskyum))
 - Fix raster tiles rendering with glyph/icon atlas content after WebGL context loss ([#7126](https://github.com/maplibre/maplibre-gl-js/pull/7126)) (by [@birkskyum](https://github.com/birkskyum))
 - Fix popup tip in RTL pages ([#7157](https://github.com/maplibre/maplibre-gl-js/pull/7157)) (by [@HarelM](https://github.com/HarelM))
@@ -68,7 +959,7 @@
 
 ### ✨ Features and improvements
 
-- Refactor _updateWorkerData ([#6983](https://github.com/maplibre/maplibre-gl-js/pull/6983)) (by [@wayofthefuture](https://github.com/wayofthefuture))
+- Refactor `_updateWorkerData` ([#6983](https://github.com/maplibre/maplibre-gl-js/pull/6983)) (by [@wayofthefuture](https://github.com/wayofthefuture))
 - ⚠️ Add `zoomSnap` option to `Map` to allow snapping zoom levels to a grid when zooming in and out; aligns the behavior across all UI patterns (keyboard, scroll wheel, on-screen zoom buttons, double-click, double-tap). Previously, pressing +/- on the keyboard zoomed to rounded whole integers, more or less than 1 zoom level when starting from a fractional zoom. Now any number can be specified for `zoomSnap`; a value of 1.0 produces the rounded whole integer behavior across all UI patterns. ([#6941](https://github.com/maplibre/maplibre-gl-js/pull/6941)) (by [@mizmay](https://github.com/mizmay))
 - Add support for container elements from different windows (e.g., popup or iframe) ([#6969](https://github.com/maplibre/maplibre-gl-js/pull/6969)) (by [@Syncret](https://github.com/Syncret))
 - Migrate to @maplibre/geojson-vt ([#6995](https://github.com/maplibre/maplibre-gl-js/pull/6995)) (by [@HarelM](https://github.com/HarelM))
@@ -81,8 +972,10 @@
 ## 5.16.0
 
 ### ✨ Features and improvements
+
 - Add `padding` option to `Popup` class to prevent popups from being positioned too close to map container edges ([#5978](https://github.com/maplibre/maplibre-gl-js/issues/5978)) (by [@yuiseki](https://github.com/yuiseki) and [@lucaswoj](https://github.com/lucaswoj))
 - Emit `style.load` event on style diff ([#6880](https://github.com/maplibre/maplibre-gl-js/pull/6880)) (by [@lesbaa](https://github.com/lesbaa))
+- Allow unsetting glyphs with `setGlyphs(null)`, and type `getGlyphs()` as possibly returning `null` ([#6915](https://github.com/maplibre/maplibre-gl-js/pull/6915)) (by [@shreeharshshinde](https://github.com/shreeharshshinde))
 
 ### 🐞 Bug fixes
 
@@ -92,7 +985,7 @@
 - Fix map not immediately constraining to a valid zoom and center when changing projections ([#6892](https://github.com/maplibre/maplibre-gl-js/issues/6892)) (by [@larsmaxfield](https://github.com/larsmaxfield))
 - Fix a blank map when a resize event is triggered before a WebGL context restoration ([#6935](https://github.com/maplibre/maplibre-gl-js/pull/6935)) (by [@ToHold](https://github.com/ToHold))
 - Diffed changes when json is passed to `setStyle` emit a style.load event. ([#2587](https://github.com/maplibre/maplibre-gl-js/issues/2587), [#4757](https://github.com/maplibre/maplibre-gl-js/issues/4757)) (by [@lesbaa](https://github.com/lesbaa))
-- Fix a precision issue in the atomsphere shader in globe projection. ([#6916](https://github.com/maplibre/maplibre-gl-js/issues/6916)) (by [@tavimori](https://github.com/tavimori))
+- Fix a precision issue in the atmosphere shader in globe projection. ([#6916](https://github.com/maplibre/maplibre-gl-js/issues/6916)) (by [@tavimori](https://github.com/tavimori))
 
 ## 5.15.0
 
@@ -107,6 +1000,7 @@
 - Fix getting the right zoom for getElevationForLngLat ([#6825](https://github.com/maplibre/maplibre-gl-js/pull/6825)) (by [@HarelM](https://github.com/HarelM))
 - Fix stale transform state being applied after changing `minZoom` or `maxZoom` due to old copies from `transformCameraUpdate` taking precedence. `transformCameraUpdate` is now called from `setMinZoom` and `setMaxZoom` to allow user to control subsequent changes to `zoom` ([#6766](https://github.com/maplibre/maplibre-gl-js/issues/6766)) (by [@Auspicus](https://github.com/Auspicus))
 - Fix GeoJSON source throwing with undefined properties ([#6730](https://github.com/maplibre/maplibre-gl-js/issues/6730)) (by [@wayofthefuture](https://github.com/wayofthefuture))
+- Fix GeoJSONSource tile reloading when updating data ([#6800](https://github.com/maplibre/maplibre-gl-js/pull/6800)) (by [@HarelM](https://github.com/HarelM))
 
 ## 5.14.0
 
@@ -118,12 +1012,11 @@
 ### 🐞 Bug fixes
 
 - Handle consecutive duplicate points in offsetLine to avoid null values in the output. ([#5431](https://github.com/maplibre/maplibre-gl-js/issues/5431)) (by [@mmc1718](https://github.com/mmc1718))
-- ⚠️ Gracefully handle internal AbortErrors (e.g., when a TileJSON URL is updated while a request in flight). Previously, such aborted requests would throw an AbortError in an unhandled rejection that was not easily caught in user code. Since aborted requests are fully handled internally, these unhandled rejections were superfluous and resulted in unhelpful client errors. ([#6747](https://github.com/maplibre/maplibre-gl-js/pull/6747)) (by [@andrewda](https://github.com/andrewda))
+- ⚠️ Gracefully handle internal AbortErrors (e.g., when a TileJSON URL is updated while a request is in flight). Previously, such aborted requests would throw an AbortError in an unhandled rejection that was not easily caught in user code. Since aborted requests are fully handled internally, these unhandled rejections were superfluous and resulted in unhelpful client errors. ([#6747](https://github.com/maplibre/maplibre-gl-js/pull/6747)) (by [@andrewda](https://github.com/andrewda))
 - Fix canvas sources with power-of-2 dimensions rendering as black squares ([#6607](https://github.com/maplibre/maplibre-gl-js/issues/6607)) (by [@Omkarthipparthi](https://github.com/Omkarthipparthi))
 - Fix `queryTerrainElevation` to use higher zoom level tiles when possible ([#6791](https://github.com/maplibre/maplibre-gl-js/pull/6791)) (by [@HarelM](https://github.com/HarelM))
 - Fix unwanted movement when moving a pitched terrain map at high latitudes; fix freezes when moving a pitched and rotated terrain map at low zoom ([#6775](https://github.com/maplibre/maplibre-gl-js/pull/6775)) (by [@larsmaxfield](https://github.com/larsmaxfield))
 - Fix issue with `static` modifier as part of mlt package ([#6796](https://github.com/maplibre/maplibre-gl-js/pull/6796)) (by [@HarelM](https://github.com/HarelM))
-- Fix GeoJSONSource tile reloading when updating data ([#6800](https://github.com/maplibre/maplibre-gl-js/pull/6800)) (by [@HarelM](https://github.com/HarelM))
 - `LngLatBounds#intersects` now returns `true` when bounds touch along an edge or at a corner ([#6802](https://github.com/maplibre/maplibre-gl-js/pull/6802)) (by [@lucaswoj](https://github.com/lucaswoj))
 
 ## 5.13.0
@@ -145,7 +1038,7 @@
 ### ✨ Features and improvements
 
 - Add support for MapLibre Tiles (MLT) by using `encoding: 'mlt'` in vector source definition ([#6570](https://github.com/maplibre/maplibre-gl-js/pull/6570)) (by [@Salkin975](https://github.com/Salkin975) and [@HarelM](https://github.com/HarelM))
-- Slice vector tiles to improve over scale vector handling ([#6521](https://github.com/maplibre/maplibre-gl-js/pull/6521)). It adds the `experimentalZoomLevelsToOverscale` flag to `MapOptions` to allow controlling how many zoom levels to slice and how many to scale. It seems to have better performance at high zoom levels. It can prevent Safari crashes in some scenarios by setting it to 4 or less. (by [@HarelM](https://github.com/HarelM))
+- Slice vector tiles to improve overscale vector handling ([#6521](https://github.com/maplibre/maplibre-gl-js/pull/6521)). It adds the `experimentalZoomLevelsToOverscale` flag to `MapOptions` to allow controlling how many zoom levels to slice and how many to scale. It seems to have better performance at high zoom levels. It can prevent Safari crashes in some scenarios by setting it to 4 or less. (by [@HarelM](https://github.com/HarelM))
 - Add reduceMotion option to Map Options ([#6661](https://github.com/maplibre/maplibre-gl-js/pull/6661)) (by [@wayofthefuture](https://github.com/wayofthefuture))
 
 ### 🐞 Bug fixes
@@ -173,7 +1066,7 @@
 ### ✨ Features and improvements
 
 - Add time control API (`setNow`, `restoreNow`, `isTimeFrozen`) for deterministic rendering, enabling frame-by-frame video export and deterministic testing ([#6544](https://github.com/maplibre/maplibre-gl-js/pull/6544)) (by [@bjperson](https://github.com/bjperson))
-- Use styles `isHidden` logic in the worker by adding a new optional `roundMinZoom` parameter ([#6547](https://github.com/maplibre/maplibre-gl-js/pull/6547)) (by [@HarelM](https://github.com/HarelM))
+- Use style's `isHidden` logic in the worker by adding a new optional `roundMinZoom` parameter ([#6547](https://github.com/maplibre/maplibre-gl-js/pull/6547)) (by [@HarelM](https://github.com/HarelM))
 - Add `transformConstrain` callback to the `Map` options to override the transform's `constrain` with new type `TransformConstrainFunction`; refactor transform constructor options to a `TransformOptions` object ([#6484](https://github.com/maplibre/maplibre-gl-js/issues/6484)) (by [@larsmaxfield](https://github.com/larsmaxfield))
 - Use timeControl.now() instead of browser.now() ([#6573](https://github.com/maplibre/maplibre-gl-js/pull/6573)) (by [@bjperson](https://github.com/bjperson))
 
@@ -181,7 +1074,7 @@
 
 - Contextmenu events not blocked by scrolling ([#5683](https://github.com/maplibre/maplibre-gl-js/issues/5683)) (by [@mmc1718](https://github.com/mmc1718))
 - Mousemove events are not blocked by scrolling ([#6302](https://github.com/maplibre/maplibre-gl-js/issues/6302)) (by [@mmc1718](https://github.com/mmc1718))
-- Dashed lines have blurry rounded caps ([#6554](https://github.com/maplibre/maplibre-gl-js/pull/6554)) (by [@lucaswoj](https://github.com/lucaswoj))
+- Fix dashed lines having blurry rounded caps ([#6554](https://github.com/maplibre/maplibre-gl-js/pull/6554)) (by [@lucaswoj](https://github.com/lucaswoj))
 - Preserve flyTo padding when prefers-reduced-motion is enabled ([#6576](https://github.com/maplibre/maplibre-gl-js/issues/6576)) (by [@manuel-em](https://github.com/manuel-em))
 - Fix setClusterOptions not triggering recluster when no data changes are pending ([#6603](https://github.com/maplibre/maplibre-gl-js/pull/6603)) (by [@andrewda](https://github.com/andrewda))
 
@@ -273,7 +1166,8 @@
 - Fix use of `textureSize` call in color relief shader ([#5980](https://github.com/maplibre/maplibre-gl-js/pull/5980)) (by [@mwilsnd](https://github.com/mwilsnd))
 - Fix Y axis transformation in projectFromLabelPlaneToClipSpace ([#6021](https://github.com/maplibre/maplibre-gl-js/pull/6021)) (by [@SinHongChen](https://github.com/SinHongChen))
 - Alpha-sort all examples ([#6049](https://github.com/maplibre/maplibre-gl-js/pull/6049)) (by [@coliff](https://github.com/coliff))
-- Ensure opacity is reset for popups when `locationOccludedOpacity` no longer applicable ([#6088](https://github.com/maplibre/maplibre-gl-js/pull/6088)) (by [@jammie1903](https://github.com/jammie1903))
+- Ensure opacity is reset for popups when `locationOccludedOpacity` is no longer applicable ([#6088](https://github.com/maplibre/maplibre-gl-js/pull/6088)) (by [@jammie1903](https://github.com/jammie1903))
+- Fix use of reserved GLSL `switch` statement in hillshade shader ([#5972](https://github.com/maplibre/maplibre-gl-js/pull/5972)) (by [@mwilsnd](https://github.com/mwilsnd))
 
 ## 5.6.0
 
@@ -281,17 +1175,15 @@
 
 - Add `setGlobalStateProperty()` and `getGlobalState()` to the map public API ([#5613](https://github.com/maplibre/maplibre-gl-js/pull/5613)) (by [@zbigniewmatysek-tomtom](https://github.com/zbigniewmatysek-tomtom))
 - Improve tile frustum culling for globe, leading to better performance and faster loading times. ([#5865](https://github.com/maplibre/maplibre-gl-js/pull/5865)) (by [@kubapelc](https://github.com/kubapelc))
-- Add new `color-relief` layer type to render hypsometric tint from terrain-RGB tiles. ([#5742](https://github.com/maplibre/maplibre-gl-js/pull/5742)) (by [@NathanMOlson](https://github.com/NathanMOlson))
+- Add new `color-relief` layer type to render hypsometric tint from terrain-RGB tiles. ([#5913](https://github.com/maplibre/maplibre-gl-js/pull/5913), continues [#5742](https://github.com/maplibre/maplibre-gl-js/pull/5742)) (by [@NathanMOlson](https://github.com/NathanMOlson))
 
 ### 🐞 Bug fixes
 
 - Fix `queryRenderedFeatures` bounding box crossing antimeridian in globe view. ([#5856](https://github.com/maplibre/maplibre-gl-js/pull/5856)) (by [@msbarry](https://github.com/msbarry))
 - Fix handling invalid glyph placement results along lines ([#5118](https://github.com/maplibre/maplibre-gl-js/pull/5118)) (by [@ragnarok56](https://github.com/ragnarok56))
 - Fix `refreshTiles()` for vector tiles ([#5875](https://github.com/maplibre/maplibre-gl-js/pull/5875)) (by [@NathanMOlson](https://github.com/NathanMOlson))
-- Revert changes to polygon intersection detection ([#5590](https://github.com/maplibre/maplibre-gl-js/pull/5590) caused issue [5864](https://github.com/maplibre/maplibre-gl-js/issues/5864)) (by [@LostDragonist](https://github.com/LostDragonist))
+- Revert changes to polygon intersection detection ([#5590](https://github.com/maplibre/maplibre-gl-js/pull/5590) caused issue [#5864](https://github.com/maplibre/maplibre-gl-js/issues/5864)) (by [@LostDragonist](https://github.com/LostDragonist))
 - Fix breaking clusters when non-integer value provided for `clusterMaxZoom` (warning is shown) ([#5929](https://github.com/maplibre/maplibre-gl-js/issues/5929)) + clarify API docs (by [@igalgh](https://github.com/igalgh))
-- Fix use of reserved GLSL `switch` statement in hillshade shader ([#5972](https://github.com/maplibre/maplibre-gl-js/pull/5972)) (by [@mwilsnd](https://github.com/mwilsnd))
-
 
 ## 5.5.0
 
@@ -319,13 +1211,13 @@
 
 - Fix `queryRenderedFeatures` on globe view when crossing international date line ([#5765](https://github.com/maplibre/maplibre-gl-js/pull/5765)) (by [@msbarry](https://github.com/msbarry))
 - Fix globe `unproject` to clamp points to horizon ([#5771](https://github.com/maplibre/maplibre-gl-js/pull/5771)) (by [@msbarry](https://github.com/msbarry))
-- Fix marker drag Coordinates give Longitude off by ±360° with Globe ([#5473](https://github.com/maplibre/maplibre-gl-js/issues/5473)) (by [@docentYT](https://github.com/docentYT))
+- Fix marker drag coordinates giving longitude off by ±360° with Globe ([#5473](https://github.com/maplibre/maplibre-gl-js/issues/5473)) (by [@docentYT](https://github.com/docentYT))
 
 ## 5.3.1
 
 ### 🐞 Bug fixes
 
-- Only add `aria-label` on the Marker's element if it does not already has one ([#5298](https://github.com/maplibre/maplibre-gl-js/pull/5298)) (by [@liorchamla](https://github.com/liorchamla))
+- Only add `aria-label` on the Marker's element if it does not already have one ([#5298](https://github.com/maplibre/maplibre-gl-js/pull/5298)) (by [@liorchamla](https://github.com/liorchamla))
 - The state of `glPixelStore` is now properly cleaned after texture updates to avoid `glTexSubImage2D` calls made on the same gl context acting differently at random ([#5730](https://github.com/maplibre/maplibre-gl-js/pull/5730)) (by [@kubapelc](https://github.com/kubapelc))
 - Fixes an issue with popup close button not working ([#5754](https://github.com/maplibre/maplibre-gl-js/pull/5754)) (by [@HarelM](https://github.com/HarelM))
 
@@ -334,7 +1226,7 @@
 ### ✨ Features and improvements
 
 - Added `getBounds` to GeoJSON source to allow getting the boundaries of the data in it ([#5575](https://github.com/maplibre/maplibre-gl-js/pull/5575)) (by [@HarelM](https://github.com/HarelM))
-- Add a check for MouseEvent, to avoid errors when bot were crawling on website using Event instance instead of MouseEvent instance for types like mouseover, mouseout etc.. ([#5466](https://github.com/maplibre/maplibre-gl-js/pull/5466)). (by [@ToHold](https://github.com/ToHold))
+- Add a check for MouseEvent, to avoid errors when bots were crawling a website using Event instance instead of MouseEvent instance for types like mouseover, mouseout etc. ([#5466](https://github.com/maplibre/maplibre-gl-js/pull/5466)). (by [@ToHold](https://github.com/ToHold))
 
 ### 🐞 Bug fixes
 
@@ -372,7 +1264,7 @@
 
 ### ✨ Features and improvements
 
-- Add support for `vertical-align` in `format` expression ([specification](https://maplibre.org/maplibre-style-spec/expressions/#format))([#5043](https://github.com/maplibre/maplibre-gl-js/pull/5043)). (by [@stanislawpuda-tomtom](https://github.com/stanislawpuda-tomtom))
+- Add support for `vertical-align` in `format` expression ([specification](https://maplibre.org/maplibre-style-spec/expressions/#format)) ([#5043](https://github.com/maplibre/maplibre-gl-js/pull/5043)). (by [@stanislawpuda-tomtom](https://github.com/stanislawpuda-tomtom))
 
 ### 🐞 Bug fixes
 
@@ -401,11 +1293,11 @@
 - ⚠️ Remove unminified prod build ([#4906](https://github.com/maplibre/maplibre-gl-js/pull/4906)). You'll need to use a different build. (by [@birkskyum](https://github.com/birkskyum))
 - Allows setting the desired WebGL version to use ([#5236](https://github.com/maplibre/maplibre-gl-js/pull/5236)). You can now use `contextType` inside `canvasContextAttributes` to choose which WebGL version to use (by [@ibesora](https://github.com/ibesora))
 - Dual-Stack WebGL Runtime with WebGL2 to WebGL1 Fallback ([#5198](https://github.com/maplibre/maplibre-gl-js/pull/5198)) (by [@0xFA11](https://github.com/0xFA11))
-- Add support for projection type expression as part of a refactoring of the transfrom and projection classes ([#5139](https://github.com/maplibre/maplibre-gl-js/pull/5139)) (by [@HarelM](https://github.com/HarelM))
+- Add support for projection type expression as part of a refactoring of the transform and projection classes ([#5139](https://github.com/maplibre/maplibre-gl-js/pull/5139)) (by [@HarelM](https://github.com/HarelM))
 - Export `Event` class ([#5016](https://github.com/maplibre/maplibre-gl-js/pull/5016)) (by [@zdila](https://github.com/zdila))
 - Support Vertical Perspective projection ([#5023](https://github.com/maplibre/maplibre-gl-js/pull/5023)) (by [@birkskyum](https://github.com/birkskyum))
 - When clustering circles and the promoteId is set to some parameter, the promoted ID is used on non-clustered features and the cluster_id is used on clustered features. Previously the ID was undefined for non-clustered features ([#4899](https://github.com/maplibre/maplibre-gl-js/pull/4899)) (by [@popkinj](https://github.com/popkinj))
-- Support Terrain in Globe projection ([#4976](https://github.com/maplibre/maplibre-gl-js/pull/4976)) (by [@birkskyum](https://github.com/birkskyum))
+- Support Terrain in Globe projection ([#4977](https://github.com/maplibre/maplibre-gl-js/pull/4977)) (by [@birkskyum](https://github.com/birkskyum))
 - Improved performance of the `coveringTiles` (tile culling) function for globe ([#4937](https://github.com/maplibre/maplibre-gl-js/pull/4937)) (by [@kubapelc](https://github.com/kubapelc))
 - Catches network fetching errors such as CORS, DNS or malformed URL as actual `AJAXError` to expose HTTP request details to the `"error"` event ([#4822](https://github.com/maplibre/maplibre-gl-js/pull/4822)) (by [@jonathanlurie](https://github.com/jonathanlurie))
 - Add setVerticalFieldOfView() to public API ([#4717](https://github.com/maplibre/maplibre-gl-js/issues/4717)) (by [@NathanMOlson](https://github.com/NathanMOlson))
@@ -445,7 +1337,7 @@
 - Fixes scale control for globe on zoom out ([#4897](https://github.com/maplibre/maplibre-gl-js/pull/4897)) (by [@pcardinal](https://github.com/pcardinal))
 - Fixes cooperative gestures displaying the mobile help text when screen width is smaller than 480px on non-touch devices ([#5053](https://github.com/maplibre/maplibre-gl-js/pull/5053)) (by [@timsluis](https://github.com/timsluis))
 - Fixes incorrect cluster radius scaling in `GeoJSONSource.setClusterOptions()` ([#5055](https://github.com/maplibre/maplibre-gl-js/pull/5055)) (by [@ciscorn](https://github.com/ciscorn))
-- Improve innerHTML handling in code ([#5057](https://github.com/maplibre/maplibre-gl-js/pull/5057))) (by [@HarelM](https://github.com/HarelM))
+- Improve innerHTML handling in code ([#5057](https://github.com/maplibre/maplibre-gl-js/pull/5057)) (by [@HarelM](https://github.com/HarelM))
 - Fix geometry beyond tile borders being rendered ([#4868](https://github.com/maplibre/maplibre-gl-js/pull/4868)) (by [@kubapelc](https://github.com/kubapelc))
 - Fix line-placed map-pitch-aligned texts being too large when viewed from some latitudes on a globe ([#4786](https://github.com/maplibre/maplibre-gl-js/issues/4786)) (by [@kubapelc](https://github.com/kubapelc))
 - Disabled unsupported Fog rendering, for Terrain3D on Globe ([#4963](https://github.com/maplibre/maplibre-gl-js/pull/4963)) (by [@birkskyum](https://github.com/birkskyum))
@@ -464,7 +1356,7 @@
 
 ### ✨ Features and improvements
 
-- Add support for projection type expression as part of a refactoring of the transfrom and projection classes ([#5139](https://github.com/maplibre/maplibre-gl-js/pull/5139)) (by [@HarelM](https://github.com/HarelM))
+- Add support for projection type expression as part of a refactoring of the transform and projection classes ([#5139](https://github.com/maplibre/maplibre-gl-js/pull/5139)) (by [@HarelM](https://github.com/HarelM))
 - ⚠️ Support setting WebGL context options on map creation ([#5196](https://github.com/maplibre/maplibre-gl-js/pull/5196)). Previously supported WebGL context options like `antialias`, `preserveDrawingBuffer` and `failIfMajorPerformanceCaveat` must now be defined inside the `canvasContextAttributes` object on `MapOptions`. (by [@ibesora](https://github.com/ibesora))
 - Dual-Stack WebGL Runtime with WebGL2 to WebGL1 Fallback ([#5198](https://github.com/maplibre/maplibre-gl-js/pull/5198)) (by [@0xFA11](https://github.com/0xFA11))
 
@@ -510,7 +1402,7 @@
 - Fixes scale control for globe on zoom out ([#4897](https://github.com/maplibre/maplibre-gl-js/pull/4897)) (by [@pcardinal](https://github.com/pcardinal))
 - Fixes cooperative gestures displaying the mobile help text when screen width is smaller than 480px on non-touch devices ([#5053](https://github.com/maplibre/maplibre-gl-js/pull/5053)) (by [@timsluis](https://github.com/timsluis))
 - Fixes incorrect cluster radius scaling in `GeoJSONSource.setClusterOptions()` ([#5055](https://github.com/maplibre/maplibre-gl-js/pull/5055)) (by [@ciscorn](https://github.com/ciscorn))
-- Improve innerHTML handling in code ([#5057](https://github.com/maplibre/maplibre-gl-js/pull/5057))) (by [@HarelM](https://github.com/HarelM))
+- Improve innerHTML handling in code ([#5057](https://github.com/maplibre/maplibre-gl-js/pull/5057)) (by [@HarelM](https://github.com/HarelM))
 - Fix geometry beyond tile borders being rendered ([#4868](https://github.com/maplibre/maplibre-gl-js/pull/4868)) (by [@kubapelc](https://github.com/kubapelc))
 
 ## 5.0.0-pre.6
@@ -518,7 +1410,7 @@
 ### ✨ Features and improvements
 
 - When clustering circles and the promoteId is set to some parameter, the promoted ID is used on non-clustered features and the cluster_id is used on clustered features. Previously the ID was undefined for non-clustered features ([#4899](https://github.com/maplibre/maplibre-gl-js/pull/4899)) (by [@popkinj](https://github.com/popkinj))
-- Support Terrain in Globe projection ([#4976](https://github.com/maplibre/maplibre-gl-js/pull/4976)) (by [@birkskyum](https://github.com/birkskyum))
+- Support Terrain in Globe projection ([#4977](https://github.com/maplibre/maplibre-gl-js/pull/4977)) (by [@birkskyum](https://github.com/birkskyum))
 - Improved performance of the `coveringTiles` (tile culling) function for globe ([#4937](https://github.com/maplibre/maplibre-gl-js/pull/4937)) (by [@kubapelc](https://github.com/kubapelc))
 
 ### 🐞 Bug fixes
@@ -593,7 +1485,7 @@
 
 ### 🐞 Bug fixes
 
-- Fix circle won't render on mesa 24.1 with AMD GPU ([#4062](https://github.com/maplibre/maplibre-gl-js/issues/4062)) (by [@cutephoton](https://github.com/cutephoton))
+- Fix circles not rendering on Mesa 24.1 with AMD GPU ([#4062](https://github.com/maplibre/maplibre-gl-js/issues/4062)) (by [@cutephoton](https://github.com/cutephoton))
 - Fix hash router for urls ending with a hashtag ([#4730](https://github.com/maplibre/maplibre-gl-js/pull/4730)) (by [@birkskyum](https://github.com/birkskyum))
 - Replace rollup-plugin-sourcemaps with rollup-plugin-sourcemaps2 ([#4740](https://github.com/maplibre/maplibre-gl-js/pull/4740)) (by [@birkskyum](https://github.com/birkskyum))
 
@@ -619,14 +1511,14 @@
 
 ### ✨ Features and improvements
 
-- Prefer local glyph rendering for all CJKV characters, not just those in the CJK Unified Ideographs, Hiragana, Katakana, and Hangul Syllables blocks. ([#4560](https://github.com/maplibre/maplibre-gl-js/pull/4560))) (by [@1ec5](https://github.com/1ec5))
+- Prefer local glyph rendering for all CJKV characters, not just those in the CJK Unified Ideographs, Hiragana, Katakana, and Hangul Syllables blocks. ([#4560](https://github.com/maplibre/maplibre-gl-js/pull/4560)) (by [@1ec5](https://github.com/1ec5))
 
 ### 🐞 Bug fixes
 
 - Fix right-to-left layout of labels that contain characters in the Arabic Extended-B code block. ([#4536](https://github.com/maplibre/maplibre-gl-js/pull/4536)) (by [@1ec5](https://github.com/1ec5))
 - Fix 3D map freezing when camera is adjusted against map bounds. ([#4537](https://github.com/maplibre/maplibre-gl-js/issues/4537)) (by [@larsmaxfield](https://github.com/larsmaxfield))
 - Fix `getStyle()` to return a clone so the object cannot be internally changed ([#4488](https://github.com/maplibre/maplibre-gl-js/pull/4488)) (by [@gavinr-maps](https://github.com/gavinr-maps))
-- Fix issues with setting sky to `undefined` ([#4587](https://github.com/maplibre/maplibre-gl-js/pull/4587))) (by [@HarelM](https://github.com/HarelM))
+- Fix issues with setting sky to `undefined` ([#4587](https://github.com/maplibre/maplibre-gl-js/pull/4587)) (by [@HarelM](https://github.com/HarelM))
 
 ## 4.5.2
 
@@ -651,10 +1543,11 @@
 
 - Fix lag on fast map zoom ([#4366](https://github.com/maplibre/maplibre-gl-js/pull/4366)) (by [@Codebreaker101](https://github.com/Codebreaker101))
 - Fix unguarded read access to possibly undefined object ([#4431](https://github.com/maplibre/maplibre-gl-js/pull/4431)) (by [@birdofpreyru](https://github.com/birdofpreyru))
-- Fix remove hash string when map is removed ([#4427](https://github.com/maplibre/maplibre-gl-js/pull/4427)) (by [@smellman](https://github.com/smellman))
-- Fix GeolocateControl may be added twice when calling addControl/removeControl/addControl rapidly ([#4454](https://github.com/maplibre/maplibre-gl-js/pull/4454)) (by [@nkundu](https://github.com/nkundu))
+- Remove hash string when map is removed ([#4427](https://github.com/maplibre/maplibre-gl-js/pull/4427)) (by [@smellman](https://github.com/smellman))
+- Fix GeolocateControl possibly being added twice when calling addControl/removeControl/addControl rapidly ([#4454](https://github.com/maplibre/maplibre-gl-js/pull/4454)) (by [@nkundu](https://github.com/nkundu))
 - Fix `style.loadURL` abort error being logged when removing style ([#4425](https://github.com/maplibre/maplibre-gl-js/pull/4425)) (by [@madoci](https://github.com/madoci))
 - Fix vector tiles not loading when html is opened via "resource://android" (i.e., the assets folder) in GeckoView on Android ([#4451](https://github.com/maplibre/maplibre-gl-js/issues/4451)) (by [@jwoodwardtfx](https://github.com/jwoodwardtfx))
+- Fix the camera jumping at the end of a movement when terrain and `transformCameraUpdate` are both enabled ([#4233](https://github.com/maplibre/maplibre-gl-js/issues/4233), [#4299](https://github.com/maplibre/maplibre-gl-js/pull/4299)) (by [@chrneumann](https://github.com/chrneumann))
 
 ## 4.5.0
 
@@ -676,7 +1569,6 @@
 
 ### ✨ Features and improvements
 
-- Improve animation curve when easeTo and flyTo with constraints ([#3793](https://github.com/maplibre/maplibre-gl-js/pull/3793)) (by [@sbachinin](https://github.com/sbachinin))
 - For filled extrusions, calculate the elevation per polygon ([#3313](https://github.com/maplibre/maplibre-gl-js/issues/3313)) (by [@antonmarsden](https://github.com/antonmarsden))
 - Add events to `GeolocateControl` to allow a more granular interaction ([#3847](https://github.com/maplibre/maplibre-gl-js/pull/3847)) (by [@MeysamRT76](https://github.com/MeysamRT76))
 - Make `MapOptions.style` optional to be consistent with `Map.setStyle(null)` ([#4151](https://github.com/maplibre/maplibre-gl-js/pull/4151)) (by [@vicb](https://github.com/vicb))
@@ -743,7 +1635,7 @@
 
 - Fix different unwanted panning changes at the end of a panning motion, that happen on a large screen ([#3935](https://github.com/maplibre/maplibre-gl-js/issues/3935)) (by [@olsen232](https://github.com/olsen232))
 - Fix image sources not being marked as loaded on error ([#3981](https://github.com/maplibre/maplibre-gl-js/pull/3981)) (by [@tzetter](https://github.com/tzetter))
-- Fix ScaleControl options should be optional. ([#4002](https://github.com/maplibre/maplibre-gl-js/pull/4002)) (by [@vicb](https://github.com/vicb))
+- Make ScaleControl options optional ([#4002](https://github.com/maplibre/maplibre-gl-js/pull/4002)) (by [@vicb](https://github.com/vicb))
 - Fix race condition in `SourceCache` that makes unit tests unstable. Eliminate a redundant 'visibility' event fired from Style class. ([#3992](https://github.com/maplibre/maplibre-gl-js/pull/3992)) (by [@zhangyiatmicrosoft](https://github.com/zhangyiatmicrosoft))
 - Fix paint property not being updated by setPaintProperty ([#2651](https://github.com/maplibre/maplibre-gl-js/issues/2651)) (by [@kumilange](https://github.com/kumilange))
 
@@ -768,6 +1660,7 @@
 ### 🐞 Bug fixes
 
 - Fix unwanted zoom changes at the end of a panning motion ([#2094](https://github.com/maplibre/maplibre-gl-js/issues/2094)) (by [@olsen232](https://github.com/olsen232))
+- Fix performance regression with `setRTLTextPlugin` which can cause 1 or 2 extra frames to render. ([#3728](https://github.com/maplibre/maplibre-gl-js/pull/3728)) (by [@zhangyiatmicrosoft](https://github.com/zhangyiatmicrosoft))
 
 ## 4.1.0
 
@@ -782,7 +1675,6 @@
 - Set text color to ensure contrast in the attribution pill ([#3737](https://github.com/maplibre/maplibre-gl-js/pull/3737)) (by [@Fil](https://github.com/Fil))
 - Fix memory leak in Worker when map is removed ([#3734](https://github.com/maplibre/maplibre-gl-js/pull/3734)) (by [@pasieronen](https://github.com/pasieronen))
 - Fix issue with `FullscreenControl` when MapLibre is within a [ShadowRoot](https://developer.mozilla.org/en-US/docs/Web/API/ShadowRoot) ([#3573](https://github.com/maplibre/maplibre-gl-js/pull/3573)) (by [@dschep](https://github.com/dschep))
-- Fix performance regression with `setRTLTextPlugin` which can cause 1 or 2 extra frames to render. ([#3728](https://github.com/maplibre/maplibre-gl-js/pull/3728)) (by [@zhangyiatmicrosoft](https://github.com/zhangyiatmicrosoft))
 
 ## 4.0.2
 
@@ -806,12 +1698,11 @@
 
 ### ✨ Features and improvements
 
-- ⚠️ Remove all global getters and setters from `maplibregl`, this is to avoid the need to use a global object and allow named exports/imports ([#3601](https://github.com/maplibre/maplibre-gl-js/pull/3601)). this means the the following methods have changed: (by [@HarelM](https://github.com/HarelM))
-
-  - `maplibregl.version` => `getVersion()`
-  - `maplibregl.workerCount` => `getWorkerCount()`, `setWorkerCount(...)`
-  - `maplibregl.maxParallelImageRequests` => `getMaxParallelImageRequests()`, `setMaxParallelImageRequests(...)`
-  - `maplibregl.workerUrl` => `getWorkerUrl()`, `setWorkerUrl(...)`
+- ⚠️ Remove all global getters and setters from `maplibregl`, this is to avoid the need to use a global object and allow named exports/imports ([#3601](https://github.com/maplibre/maplibre-gl-js/pull/3601)). this means the following methods have changed: (by [@HarelM](https://github.com/HarelM))
+    - `maplibregl.version` => `getVersion()`
+    - `maplibregl.workerCount` => `getWorkerCount()`, `setWorkerCount(...)`
+    - `maplibregl.maxParallelImageRequests` => `getMaxParallelImageRequests()`, `setMaxParallelImageRequests(...)`
+    - `maplibregl.workerUrl` => `getWorkerUrl()`, `setWorkerUrl(...)`
 
 - ⚠️ Change attribution to be on by default, change `MapOptions.attributionControl` to be the type that the control handles, removed `MapOptions.customAttribution` ([#3618](https://github.com/maplibre/maplibre-gl-js/pull/3618)). Note: showing the logo of MapLibre is not required for using MapLibre. (by [@HarelM](https://github.com/HarelM))
 - ⚠️ Changed cooperative gesture config and removed the strings from it in favor of the locale variable ([#3621](https://github.com/maplibre/maplibre-gl-js/pull/3621)) (by [@HarelM](https://github.com/HarelM))
@@ -819,13 +1710,13 @@
 - ⚠️ Add the ability to import a script in the worker thread and call `addProtocol` and `removeProtocol` there ([#3459](https://github.com/maplibre/maplibre-gl-js/pull/3459)) - this also changed how `addSourceType` works since now you'll need to load the script with `maplibregl.importScriptInWorkers`. (by [@HarelM](https://github.com/HarelM))
 - ⚠️ Changes `addProtocol` to be promise-based without the usage of callbacks and cancelable ([#3433](https://github.com/maplibre/maplibre-gl-js/pull/3433)) (by [@HarelM](https://github.com/HarelM))
 - ⚠️ Moved the `addSourceType` to be a part of the global maplibregl object instead of being per map object ([#3420](https://github.com/maplibre/maplibre-gl-js/pull/3420)) (by [@HarelM](https://github.com/HarelM))
-- ⚠️ Removed callback usage from `map.loadImage` in continue to below change ([#3422](https://github.com/maplibre/maplibre-gl-js/pull/3422)) (by [@HarelM](https://github.com/HarelM))
+- ⚠️ Removed callback usage from `map.loadImage` in continuation of the change below ([#3422](https://github.com/maplibre/maplibre-gl-js/pull/3422)) (by [@HarelM](https://github.com/HarelM))
 - ⚠️ Changed the `GeoJSONSource`'s `getClusterExpansionZoom`, `getClusterChildren`, `getClusterLeaves` methods to return a `Promise` instead of a callback usage ([#3421](https://github.com/maplibre/maplibre-gl-js/pull/3421)) (by [@HarelM](https://github.com/HarelM))
 - ⚠️ Changed the `setRTLTextPlugin` function to return a promise instead of using callback ([#3418](https://github.com/maplibre/maplibre-gl-js/pull/3418)) this also changed how the RTL plugin code is handled internally by splitting the main thread and worker thread code. (by [@HarelM](https://github.com/HarelM))
-- ⚠️ Remove `setCooperativeGestures` and `getCooperativeGestures` functions in favor of `cooperativeGestures` handler which now has an `enabled()` or `disabled()` methods ([#3430](https://github.com/maplibre/maplibre-gl-js/pull/3430)) (by [@HarelM](https://github.com/HarelM))
+- ⚠️ Remove `setCooperativeGestures` and `getCooperativeGestures` functions in favor of `cooperativeGestures` handler which now has `enable()` and `disable()` methods ([#3430](https://github.com/maplibre/maplibre-gl-js/pull/3430)) (by [@HarelM](https://github.com/HarelM))
 - ⚠️ Changed the underlying worker communication from callbacks to promises. This has a breaking effect on the implementation of custom `WorkerSource` and how it behaves ([#3233](https://github.com/maplibre/maplibre-gl-js/pull/3233)) (by [@HarelM](https://github.com/HarelM))
 - ⚠️ Changed the `Source` interface to return promises instead of callbacks ([#3233](https://github.com/maplibre/maplibre-gl-js/pull/3233)) (by [@HarelM](https://github.com/HarelM))
-- ⚠️ Changed all the sources to be promises based. ([#3233](https://github.com/maplibre/maplibre-gl-js/pull/3233)) (by [@HarelM](https://github.com/HarelM))
+- ⚠️ Changed all the sources to be promise-based. ([#3233](https://github.com/maplibre/maplibre-gl-js/pull/3233)) (by [@HarelM](https://github.com/HarelM))
 - ⚠️ Changed the `map.loadImage` method to return a `Promise` instead of a callback usage ([#3233](https://github.com/maplibre/maplibre-gl-js/pull/3233)) (by [@HarelM](https://github.com/HarelM))
 - Add "opacity" option and `setOpacity` method to Marker ([#3620](https://github.com/maplibre/maplibre-gl-js/pull/3620)) (by [@sbachinin](https://github.com/sbachinin))
 - Created a new example showing how to place a threejs scene as a `CustomLayer` over maplibre 3d-terrain ([#3429](https://github.com/maplibre/maplibre-gl-js/pull/3429)) (by [@MichaelLangbein](https://github.com/MichaelLangbein))
@@ -837,7 +1728,7 @@
 ### 🐞 Bug fixes
 
 - Fix wheel zoom to be into the same direction above or under the horizon ([#3398](https://github.com/maplibre/maplibre-gl-js/issues/3398)) (by [@Pheonor](https://github.com/Pheonor))
-- Fix \_cameraForBoxAndBearing not fitting bounds properly when using asymmetrical camera viewport and bearing.([#3591](https://github.com/maplibre/maplibre-gl-js/pull/3591)) (by [@fcwheat](https://github.com/fcwheat))
+- Fix \_cameraForBoxAndBearing not fitting bounds properly when using asymmetrical camera viewport and bearing ([#3591](https://github.com/maplibre/maplibre-gl-js/pull/3591)) (by [@fcwheat](https://github.com/fcwheat))
 - Fix missing export `Map` type in the `d.ts` file ([#3564](https://github.com/maplibre/maplibre-gl-js/pull/3564)) (by [@HarelM](https://github.com/HarelM))
 - Fix the shifted mouse events after a css transform scale on the map container ([#3437](https://github.com/maplibre/maplibre-gl-js/pull/3437)) (by [@HarelM](https://github.com/HarelM))
 - Fix markers remaining transparent when disabling terrain ([#3431](https://github.com/maplibre/maplibre-gl-js/pull/3431)) (by [@SnailBones](https://github.com/SnailBones))
@@ -861,11 +1752,11 @@
 
 ### ✨ Features and improvements
 
-- ⚠️ Remove all global getters and setters from `maplibregl`, this is to avoid the need to use a global object and allow named exports/imports ([#3601](https://github.com/maplibre/maplibre-gl-js/pull/3601)). This means the the following methods have changed: (by [@HarelM](https://github.com/HarelM))
-  - `maplibregl.version` => `getVersion()`
-  - `maplibregl.workerCount` => `getWorkerCount()`, `setWorkerCount(...)`
-  - `maplibregl.maxParallelImageRequests` => `getMaxParallelImageRequests()`, `setMaxParallelImageRequests(...)`
-  - `maplibregl.workerUrl` => `getWorkerUrl()`, `setWorkerUrl(...)`
+- ⚠️ Remove all global getters and setters from `maplibregl`, this is to avoid the need to use a global object and allow named exports/imports ([#3601](https://github.com/maplibre/maplibre-gl-js/pull/3601)). This means the following methods have changed: (by [@HarelM](https://github.com/HarelM))
+    - `maplibregl.version` => `getVersion()`
+    - `maplibregl.workerCount` => `getWorkerCount()`, `setWorkerCount(...)`
+    - `maplibregl.maxParallelImageRequests` => `getMaxParallelImageRequests()`, `setMaxParallelImageRequests(...)`
+    - `maplibregl.workerUrl` => `getWorkerUrl()`, `setWorkerUrl(...)`
 
 ### 🐞 Bug fixes
 
@@ -899,10 +1790,10 @@
 
 - ⚠️ Changes `addProtocol` to be promise-based without the usage of callbacks and cancelable ([#3433](https://github.com/maplibre/maplibre-gl-js/pull/3433)) (by [@HarelM](https://github.com/HarelM))
 - ⚠️ Moved the `addSourceType` to be a part of the global maplibregl object instead of being per map object ([#3420](https://github.com/maplibre/maplibre-gl-js/pull/3420)) (by [@HarelM](https://github.com/HarelM))
-- ⚠️ Removed callback usage from `map.loadImage` in continue to below change ([#3422](https://github.com/maplibre/maplibre-gl-js/pull/3422)) (by [@HarelM](https://github.com/HarelM))
+- ⚠️ Removed callback usage from `map.loadImage` in continuation of the change below ([#3422](https://github.com/maplibre/maplibre-gl-js/pull/3422)) (by [@HarelM](https://github.com/HarelM))
 - ⚠️ Changed the `GeoJSONSource`'s `getClusterExpansionZoom`, `getClusterChildren`, `getClusterLeaves` methods to return a `Promise` instead of a callback usage ([#3421](https://github.com/maplibre/maplibre-gl-js/pull/3421)) (by [@HarelM](https://github.com/HarelM))
 - ⚠️ Changed the `setRTLTextPlugin` function to return a promise instead of using callback ([#3418](https://github.com/maplibre/maplibre-gl-js/pull/3418)) this also changed how the RTL plugin code is handled internally by splitting the main thread and worker thread code. (by [@HarelM](https://github.com/HarelM))
-- ⚠️ Remove `setCooperativeGestures` and `getCooperativeGestures` functions in favor of `cooperativeGestures` handler which now has an `enabled()` or `disabled()` methods ([#3430](https://github.com/maplibre/maplibre-gl-js/pull/3430)) (by [@HarelM](https://github.com/HarelM))
+- ⚠️ Remove `setCooperativeGestures` and `getCooperativeGestures` functions in favor of `cooperativeGestures` handler which now has `enable()` and `disable()` methods ([#3430](https://github.com/maplibre/maplibre-gl-js/pull/3430)) (by [@HarelM](https://github.com/HarelM))
 - Created a new example showing how to place a threejs scene as a `CustomLayer` over maplibre 3d-terrain ([#3429](https://github.com/maplibre/maplibre-gl-js/pull/3429)) (by [@MichaelLangbein](https://github.com/MichaelLangbein))
 
 ### 🐞 Bug fixes
@@ -919,7 +1810,7 @@
 - Changed `ImageRequest` to be `Promise` based ([#3233](https://github.com/maplibre/maplibre-gl-js/pull/3233)) (by [@HarelM](https://github.com/HarelM))
 - ⚠️ Changed the underlying worker communication from callbacks to promises. This has a breaking effect on the implementation of custom `WorkerSource` and how it behaves ([#3233](https://github.com/maplibre/maplibre-gl-js/pull/3233)) (by [@HarelM](https://github.com/HarelM))
 - ⚠️ Changed the `Source` interface to return promises instead of callbacks ([#3233](https://github.com/maplibre/maplibre-gl-js/pull/3233)) (by [@HarelM](https://github.com/HarelM))
-- ⚠️ Changed all the sources to be promises based. ([#3233](https://github.com/maplibre/maplibre-gl-js/pull/3233)) (by [@HarelM](https://github.com/HarelM))
+- ⚠️ Changed all the sources to be promise-based. ([#3233](https://github.com/maplibre/maplibre-gl-js/pull/3233)) (by [@HarelM](https://github.com/HarelM))
 - ⚠️ Changed the `map.loadImage` method to return a `Promise` instead of a callback usage ([#3233](https://github.com/maplibre/maplibre-gl-js/pull/3233)) (by [@HarelM](https://github.com/HarelM))
 
 ### 🐞 Bug fixes
@@ -932,6 +1823,7 @@
 
 - Fix mapbox-gl-draw example ([#2601](https://github.com/maplibre/maplibre-gl-js/issues/2601), [#3394](https://github.com/maplibre/maplibre-gl-js/pull/3394)) (by [@dBitech](https://github.com/dBitech))
 - Fix fill patterns sometimes not rendering at all ([#3339](https://github.com/maplibre/maplibre-gl-js/pull/3339)) (by [@CraigglesO](https://github.com/CraigglesO))
+- Fix zooming around the pointer with terrain when the pointer and the map center are on opposite sides of the 180th meridian ([#3048](https://github.com/maplibre/maplibre-gl-js/issues/3048), [#3312](https://github.com/maplibre/maplibre-gl-js/pull/3312)) (by [@sbachinin](https://github.com/sbachinin))
 
 ## 3.6.1
 
@@ -954,7 +1846,6 @@
 
 ### ✨ Features and improvements
 
-- Convert plantuml diagrams to mermaid ([#3217](https://github.com/maplibre/maplibre-gl-js/pull/3217)) (by [@msbarry](https://github.com/msbarry))
 - Improve buffer transfer in Safari after Safari fixed a memory leak bug ([#3225](https://github.com/maplibre/maplibre-gl-js/pull/3225)) (by [@HarelM](https://github.com/HarelM))
 - Minify internal exports to reduce bundle size ([#3216](https://github.com/maplibre/maplibre-gl-js/pull/3216)) (by [@msbarry](https://github.com/msbarry))
 
@@ -970,6 +1861,10 @@
 
 - Fix regression introduced in 3.5.0, related to async/await ([#3228](https://github.com/maplibre/maplibre-gl-js/pull/3228)) (by [@birkskyum](https://github.com/birkskyum))
 
+### ✨ Features and improvements
+
+- Convert plantuml diagrams to mermaid ([#3217](https://github.com/maplibre/maplibre-gl-js/pull/3217)) (by [@msbarry](https://github.com/msbarry))
+
 ## 3.5.0
 
 ### ✨ Features and improvements
@@ -984,7 +1879,7 @@
 
 ### 🐞 Bug fixes
 
-- Fix setStyle->style.setState didn't reset \_serializedLayers ([#3133](https://github.com/maplibre/maplibre-gl-js/pull/3133)). (by [@CraigglesO](https://github.com/CraigglesO))
+- Fix setStyle->style.setState not resetting \_serializedLayers ([#3133](https://github.com/maplibre/maplibre-gl-js/pull/3133)). (by [@CraigglesO](https://github.com/CraigglesO))
 - Fix Raster DEM decoding in safari private browsing mode ([#3185](https://github.com/maplibre/maplibre-gl-js/pull/3185)) (by [@msbarry](https://github.com/msbarry))
 
 ## 3.4.0
@@ -996,13 +1891,13 @@
 
 ### 🐞 Bug fixes
 
-- Fixed Interrupting a scroll zoom causes the next scroll zoom to return to the prior zoom level by reseting scroll handler state properly ([#2709](https://github.com/maplibre/maplibre-gl-js/issues/2709), [#3051](https://github.com/maplibre/maplibre-gl-js/pull/305)) (by [@HarelM](https://github.com/HarelM))
+- Fix interrupting a scroll zoom causing the next scroll zoom to return to the prior zoom level by resetting scroll handler state properly ([#2709](https://github.com/maplibre/maplibre-gl-js/issues/2709), [#3051](https://github.com/maplibre/maplibre-gl-js/pull/3051)) (by [@HarelM](https://github.com/HarelM))
 - Fix unit test warning about duplicate module names ([#3049](https://github.com/maplibre/maplibre-gl-js/pull/3049)) (by [@miccou](https://github.com/miccou))
 - Correct marker position when switching between 2D and 3D view ([#2996](https://github.com/maplibre/maplibre-gl-js/pull/2996)) (by [@sebastianoscarlopez](https://github.com/sebastianoscarlopez))
 - Fix error thrown when unsetting line-gradient ([#2683](https://github.com/maplibre/maplibre-gl-js/issues/2683)) (by [@tangerine-orange](https://github.com/tangerine-orange))
 - Update raster tile end points in documentation ([#3105](https://github.com/maplibre/maplibre-gl-js/pull/3105)) (by [@RossThorn](https://github.com/RossThorn))
-- Avoiding inertia animation on Mac when reduced motion is on ([#3068](https://github.com/maplibre/maplibre-gl-js/pull/3068)) (by [@sebastianoscarlopez](https://github.com/sebastianoscarlopez))
-- 3d buildings example doesn't work as expected ([#3165](https://github.com/maplibre/maplibre-gl-js/pull/3165)) (by [@sebastianoscarlopez](https://github.com/sebastianoscarlopez))
+- Avoid inertia animation on Mac when reduced motion is on ([#3068](https://github.com/maplibre/maplibre-gl-js/pull/3068)) (by [@sebastianoscarlopez](https://github.com/sebastianoscarlopez))
+- Fix 3D buildings example not working as expected ([#3165](https://github.com/maplibre/maplibre-gl-js/pull/3165)) (by [@sebastianoscarlopez](https://github.com/sebastianoscarlopez))
 
 ## 3.3.1
 
@@ -1029,25 +1924,26 @@
 ### ✨ Features and improvements
 
 - Add `cache` parameter to [`RequestParameters`](https://maplibre.org/maplibre-gl-js/docs/API/types/maplibregl.RequestParameters/) ([#2910](https://github.com/maplibre/maplibre-gl-js/pull/2910)) (by [@marucjmar](https://github.com/marucjmar))
-- Removed some classed from the docs to better define the public API ([#2945](https://github.com/maplibre/maplibre-gl-js/pull/2945)) (by [@HarelM](https://github.com/HarelM))
+- Removed some classes from the docs to better define the public API ([#2945](https://github.com/maplibre/maplibre-gl-js/pull/2945)) (by [@HarelM](https://github.com/HarelM))
 
 ### 🐞 Bug fixes
 
 - Properly check ImageBitmap ([#2942](https://github.com/maplibre/maplibre-gl-js/pull/2942), [#2940](https://github.com/maplibre/maplibre-gl-js/issues/2940)) (by [@HarelM](https://github.com/HarelM))
 - VectorTileWorkerSource: fix reload for original's load parse would not pass the rawTileData and meta. ([#2941](https://github.com/maplibre/maplibre-gl-js/pull/2941)) (by [@ambientlight](https://github.com/ambientlight))
+- Don't draw halo pixels underneath text pixels ([#2897](https://github.com/maplibre/maplibre-gl-js/pull/2897)) (by [@ChrisLoer](https://github.com/ChrisLoer))
 
 ## 3.2.1
 
 ### ✨ Features and improvements
 
 - Remove cooperative gesture screen from the accessibility tree since screenreaders cannot interact with the map using gestures ([#2857](https://github.com/maplibre/maplibre-gl-js/pull/2857)) (by [@manuelroth](https://github.com/manuelroth))
-- Add `cooperated gestures` example to the doc.([#2860](https://github.com/maplibre/maplibre-gl-js/pull/2860)) (by [@visitskyworld](https://github.com/visitskyworld))
+- Add `cooperative gestures` example to the docs ([#2860](https://github.com/maplibre/maplibre-gl-js/pull/2860)) (by [@visitskyworld](https://github.com/visitskyworld))
+- Updated `check-for-support` example ([#2859](https://github.com/maplibre/maplibre-gl-js/pull/2859)) (by [@visitskyworld](https://github.com/visitskyworld))
 
 ### 🐞 Bug fixes
 
 - Incorrect distance field of view calculation for negative elevation, fixed by storing min elevation for the tile in view ([#1655](https://github.com/maplibre/maplibre-gl-js/issues/1655), [#2858](https://github.com/maplibre/maplibre-gl-js/pull/2858)) (by [@HarelM](https://github.com/HarelM))
 - Fix reloadCallback not firing on VectorTileWorkerSource.reloadTile ([#1874](https://github.com/maplibre/maplibre-gl-js/pull/1874)) (by [@ambientlight](https://github.com/ambientlight))
-- Don't draw halo pixels underneath text pixels ([#2897](https://github.com/maplibre/maplibre-gl-js/pull/2897)) (by [@ChrisLoer](https://github.com/ChrisLoer))
 - Fix RasterDEMTileSource not serializing its options correctly ([#2895](https://github.com/maplibre/maplibre-gl-js/pull/2895)) (by [@neodescis](https://github.com/neodescis))
 - Remove node and jest from dist type checking, fix map event and other typing problems ([#2898](https://github.com/maplibre/maplibre-gl-js/pull/2898)) (by [@neodescis](https://github.com/neodescis))
 
@@ -1055,15 +1951,14 @@
 
 ### ✨ Features and improvements
 
-- Change all internal exports to named exports([#2711](https://github.com/maplibre/maplibre-gl-js/pull/2711)) (by [@HarelM](https://github.com/HarelM))
-- Docs generation is now part of this repo([#2733](https://github.com/maplibre/maplibre-gl-js/pull/2733)) (by [@HarelM](https://github.com/HarelM))
+- Change all internal exports to named exports ([#2711](https://github.com/maplibre/maplibre-gl-js/pull/2711)) (by [@HarelM](https://github.com/HarelM))
+- Docs generation is now part of this repo ([#2733](https://github.com/maplibre/maplibre-gl-js/pull/2733)) (by [@HarelM](https://github.com/HarelM))
 - Add `className` option to Marker constructor ([#2729](https://github.com/maplibre/maplibre-gl-js/pull/2729)) (by [@marexandre](https://github.com/marexandre))
 - Immediately redraw the map after setting pixel ratio ([#2674](https://github.com/maplibre/maplibre-gl-js/pull/2674)) (by [@handymenny](https://github.com/handymenny))
 - Add maxCanvasSize option to limit canvas size. It can prevent reaching the GL limits and reduce the load on the devices. Default value is [4096, 4096]. ([#2674](https://github.com/maplibre/maplibre-gl-js/pull/2674)) (by [@handymenny](https://github.com/handymenny))
 - Reduce maxCanvasSize when hitting GL limits to avoid distortions ([#2674](https://github.com/maplibre/maplibre-gl-js/pull/2674)) (by [@handymenny](https://github.com/handymenny))
 - Rewrite all the code comments in TSDocs, introduced a new documentation system and moved examples into this repository for better debug options ([#2756](https://github.com/maplibre/maplibre-gl-js/pull/2756)) (by [@HarelM](https://github.com/HarelM))
 - ⚠️ Removed non documented `Marker` constructor parameter ([#2756](https://github.com/maplibre/maplibre-gl-js/pull/2756)) (by [@HarelM](https://github.com/HarelM))
-- Updated `check-for-support` example ([#2859](https://github.com/maplibre/maplibre-gl-js/pull/2859)) (by [@visitskyworld](https://github.com/visitskyworld))
 
 ### 🐞 Bug fixes
 
@@ -1096,22 +1991,22 @@
 
 ## 3.0.0
 
-## New features and improvements
+### New features and improvements
 
 - Add `transformCameraUpdate` callback to `Map` options ([#2535](https://github.com/maplibre/maplibre-gl-js/pull/2535)) (by [@Pessimistress](https://github.com/Pessimistress))
 - Bump KDBush and supercluster for better memory efficiency ([#2522](https://github.com/maplibre/maplibre-gl-js/pull/2522)) (by [@birkskyum](https://github.com/birkskyum))
-- Improve performance by using HTMLImageElement to download raster source images when refreshExpiredTiles tiles is false ([#2126](https://github.com/maplibre/maplibre-gl-js/pull/2126)) (by [@pramilk](https://github.com/pramilk))
+- Improve performance by using HTMLImageElement to download raster source images when refreshExpiredTiles is false ([#2126](https://github.com/maplibre/maplibre-gl-js/pull/2126)) (by [@pramilk](https://github.com/pramilk))
 - Set fetchPriority for HTMLImageElement to help improve raster-heavy scenarios ([#2459](https://github.com/maplibre/maplibre-gl-js/pull/2459)) (by [@pramilk](https://github.com/pramilk))
 - Reduce rendering calls on initial load. No reason to try rendering before the style is loaded. ([#2464](https://github.com/maplibre/maplibre-gl-js/pull/2464)) (by [@pramilk](https://github.com/pramilk))
 - Lazy load default style properties on demand to improve loading performance and reduce memory usage. ([#2476](https://github.com/maplibre/maplibre-gl-js/pull/2476)) (by [@pramilk](https://github.com/pramilk))
-- Add queryTerrainElevation allows getting terrain elevation in meters at a specific point ([#2264](https://github.com/maplibre/maplibre-gl-js/pull/2264)) (by [@manhcuongincusar1](https://github.com/manhcuongincusar1))
-- Improve performance by sending style layers to the worker thread before processing it on the main thread to allow parallel processing ([#2131](https://github.com/maplibre/maplibre-gl-js/pull/2131)) (by [@pramilk](https://github.com/pramilk))
+- Add queryTerrainElevation, which allows getting terrain elevation in meters at a specific point ([#2279](https://github.com/maplibre/maplibre-gl-js/pull/2279)) (by [@manhcuongincusar1](https://github.com/manhcuongincusar1))
+- Improve performance by sending style layers to the worker thread before processing them on the main thread to allow parallel processing ([#2131](https://github.com/maplibre/maplibre-gl-js/pull/2131)) (by [@pramilk](https://github.com/pramilk))
 - Add Map.getImage() to retrieve previously-loaded images. ([#2168](https://github.com/maplibre/maplibre-gl-js/pull/2168)) (by [@ZeLonewolf](https://github.com/ZeLonewolf))
 - Add a method to enable/disable cooperative gestures ([#2152](https://github.com/maplibre/maplibre-gl-js/pull/2152)) (by [@kevinschaul](https://github.com/kevinschaul))
 - Update CONTRIBUTING.md with details on setting up on M1 mac ([#2196](https://github.com/maplibre/maplibre-gl-js/pull/2196)) (by [@llambanna](https://github.com/llambanna))
 - Update default type of originalEvent in MapLibreEvent to be `unknown` ([#2243](https://github.com/maplibre/maplibre-gl-js/pull/2243)) (by [@neodescis](https://github.com/neodescis))
 - Improve performance when forcing full symbol placement by short-circuiting pause checks ([#2241](https://github.com/maplibre/maplibre-gl-js/pull/2241)) (by [@schlosna](https://github.com/schlosna))
-- Adding a `warnonce` when terrain and hillshade source are the same ([#2298](https://github.com/maplibre/maplibre-gl-js/pull/2298)) (by [@tempranova](https://github.com/tempranova))
+- Add a `warnonce` when terrain and hillshade source are the same ([#2298](https://github.com/maplibre/maplibre-gl-js/pull/2298)) (by [@tempranova](https://github.com/tempranova))
 - Remove a deprecation warning by removing an empty texture that is no longer being used in the codebase ([#2299](https://github.com/maplibre/maplibre-gl-js/pull/2299)) (by [@IvanSanchez](https://github.com/IvanSanchez))
 - Improve initial loading performance by lazy serializing layers only when needed. ([#2306](https://github.com/maplibre/maplibre-gl-js/pull/2306)) (by [@zhangyiatmicrosoft](https://github.com/zhangyiatmicrosoft))
 - Add validateStyle MapOption to allow disabling style validation for faster performance in production environment. ([#2390](https://github.com/maplibre/maplibre-gl-js/pull/2390)) (by [@pramilk](https://github.com/pramilk))
@@ -1129,7 +2024,6 @@
 - Speed up the cross tile symbol index in certain circumstances ([#1755](https://github.com/maplibre/maplibre-gl-js/pull/1755)) (by [@mfedderly](https://github.com/mfedderly))
 - Improve rendering speed in scenes with many colliding symbolic icons and labels ([#1757](https://github.com/maplibre/maplibre-gl-js/pull/1757)) (by [@AdamS108](https://github.com/AdamS108))
 - Make request for ImageSource cancelable ([#1802](https://github.com/maplibre/maplibre-gl-js/pull/1802)) (by [@blinkzz](https://github.com/blinkzz))
-- Throttle the image request queue while the map is moving to improve performance ([#2097](https://github.com/maplibre/maplibre-gl-js/pull/2097)) (by [@zhangyiatmicrosoft](https://github.com/zhangyiatmicrosoft))
 - Return a promise from `once` method to allow easier usage of async/await in this case ([#1690](https://github.com/maplibre/maplibre-gl-js/pull/1690)) (by [@HarelM](https://github.com/HarelM))
 - Add pseudo (CSS) fullscreen as a fallback for iPhones ([#1678](https://github.com/maplibre/maplibre-gl-js/pull/1678)) (by [@caspg](https://github.com/caspg))
 - Add `updateData` to `GeoJSONSource` which allows for partial data updates ([#1605](https://github.com/maplibre/maplibre-gl-js/pull/1605)) (by [@mfedderly](https://github.com/mfedderly))
@@ -1137,13 +2031,14 @@
 - Add map.getCameraTargetElevation() ([#1558](https://github.com/maplibre/maplibre-gl-js/pull/1558)) (by [@birkskyum](https://github.com/birkskyum))
 - Add `freezeElevation` to `AnimationOptions` to allow smooth camera movement in 3D ([#1514](https://github.com/maplibre/maplibre-gl-js/pull/1514), [#1492](https://github.com/maplibre/maplibre-gl-js/issues/1492)) (by [@prozessor13](https://github.com/prozessor13))
 - Add map.setStyle's transformStyle option ([#1632](https://github.com/maplibre/maplibre-gl-js/pull/1632)) (by [@ambientlight](https://github.com/ambientlight))
+- Add `totalFrames` to the result of `getPerformanceMetrics` ([#2295](https://github.com/maplibre/maplibre-gl-js/pull/2295)) (by [@zhangyiatmicrosoft](https://github.com/zhangyiatmicrosoft))
 
-## Potentially breaking changes
+### Potentially breaking changes
 
-Most of these changes will not affect your code but read carefully through the list to asses if a migration is needed.
+Most of these changes will not affect your code but read carefully through the list to assess if a migration is needed.
 
 - ⚠️ Cancel unloaded tile request on zooming in across multiple zooms. Previously these requests were not cancelled. ([#2377](https://github.com/maplibre/maplibre-gl-js/pull/2377)) (by [@pramilk](https://github.com/pramilk))
-- ⚠️ Resize map when container element is resized. The "resize"-related events now has different data associated with it ([#2157](https://github.com/maplibre/maplibre-gl-js/pull/2157), [#2551](https://github.com/maplibre/maplibre-gl-js/issues/2551)). Previously the originalEvent field was the reason of this change, for example it could be a `resize` event from the browser. Now it is `ResizeObserverEntry`, see more [here](https://developer.mozilla.org/en-US/docs/web/api/resizeobserverentry). (by [@HarelM](https://github.com/HarelM))
+- ⚠️ Resize map when container element is resized. The "resize"-related events now have different data associated with them ([#2157](https://github.com/maplibre/maplibre-gl-js/pull/2157), [#2551](https://github.com/maplibre/maplibre-gl-js/issues/2551)). Previously the originalEvent field was the reason of this change, for example it could be a `resize` event from the browser. Now it is `ResizeObserverEntry`, see more [here](https://developer.mozilla.org/en-US/docs/web/api/resizeobserverentry). (by [@HarelM](https://github.com/HarelM))
 - ⚠️ Improve rendering of areas below sea level, and remove elevationOffset workaround ([#1578](https://github.com/maplibre/maplibre-gl-js/pull/1578)) (by [@birkskyum](https://github.com/birkskyum))
 - ⚠️ Remove support for `hsl` css color in a format that does not comply with the CSS Color specification. Colors defined in `hsl(110, 0.7, 0.055)` format will no longer work, instead it is recommended to use the format with percentages `hsl(110, 70%, 5.5%)`. ([#2376](https://github.com/maplibre/maplibre-gl-js/pull/2376)) (by [@kajkal](https://github.com/kajkal))
 - ⚠️ Move terrain object from style.terrain to map.terrain ([#1628](https://github.com/maplibre/maplibre-gl-js/pull/1628)) (by [@HarelM](https://github.com/HarelM))
@@ -1155,14 +2050,14 @@ Most of these changes will not affect your code but read carefully through the l
 - ⚠️ Remove "mapbox-gl-supported" package from API. If needed, please reference it directly instead of going through MapLibre. ([#2451](https://github.com/maplibre/maplibre-gl-js/pull/2451)) (by [@zhangyiatmicrosoft](https://github.com/zhangyiatmicrosoft))
 - ⚠️ Improve control performance by restricting worker count to a max of 1 except for Safari browser. ([#2354](https://github.com/maplibre/maplibre-gl-js/pull/2354)) (by [@pramilk](https://github.com/pramilk))
 
-## Bug fixes
+### Bug fixes
 
 - Fix of incorrect dash in diagonal lines with a vector source at some zoom levels. ([#2479](https://github.com/maplibre/maplibre-gl-js/pull/2479)) (by [@newlinefu](https://github.com/newlinefu))
 - Fix event.isSourceLoaded to reflect the state of source loading for sourcedata event ([#2543](https://github.com/maplibre/maplibre-gl-js/pull/2543)) (by [@ambientlight](https://github.com/ambientlight))
 - Fix overlapping of 3D building parts when 3D Terrain is activated ([#2513](https://github.com/maplibre/maplibre-gl-js/issues/2513)) (by [@zstadler](https://github.com/zstadler))
 - Show 3D buildings located below sea level when 3D Terrain is activated ([#2544](https://github.com/maplibre/maplibre-gl-js/issues/2544)) (by [@zstadler](https://github.com/zstadler))
 - Fix `LngLatBounds.extend()` to correctly handle `{ lng: number, lat: number }` coordinates. ([#2425](https://github.com/maplibre/maplibre-gl-js/pull/2425)) (by [@buffalom](https://github.com/buffalom))
-- Fix the accuracy-circle in the geolocate control from randomly resizing. ([#2450](https://github.com/maplibre/maplibre-gl-js/pull/2450)) (by [@Philip2809](https://github.com/Philip2809))
+- Prevent the accuracy-circle in the geolocate control from randomly resizing. ([#2450](https://github.com/maplibre/maplibre-gl-js/pull/2450)) (by [@Philip2809](https://github.com/Philip2809))
 - Fix the type of the `features` property on `MapLayerMouseEvent` and `MapLayerTouchEvent` to be `MapGeoJSONFeature[]` in lieu of `GeoJSON.Feature[]` ([#2244](https://github.com/maplibre/maplibre-gl-js/pull/2244)) (by [@parkerziegler](https://github.com/parkerziegler))
 - Fix GeolocateControl error if removed quickly ([#2391](https://github.com/maplibre/maplibre-gl-js/pull/2391)) (by [@Pessimistress](https://github.com/Pessimistress))
 - Fix issue unloading sprite sheet when using `setStyle(style, {diff:true})` ([#2146](https://github.com/maplibre/maplibre-gl-js/pull/2146)) (by [@jcary741](https://github.com/jcary741))
@@ -1171,11 +2066,10 @@ Most of these changes will not affect your code but read carefully through the l
 - Fix handling of text-offset with symbol-placement: line ([#2170](https://github.com/maplibre/maplibre-gl-js/issues/2170) and [#2171](https://github.com/maplibre/maplibre-gl-js/issues/2171)) (by [@ChrisLoer](https://github.com/ChrisLoer))
 - Fix geolocate control permissions failure on IOS16 web view with fallback to `window.navigator.geolocation` ([#2359](https://github.com/maplibre/maplibre-gl-js/pull/2359)) (by [@HarelM](https://github.com/HarelM))
 - Prevent unnecessary reload of raster sources when RTL Text Plugin loads ([#2380](https://github.com/maplibre/maplibre-gl-js/issues/2380)) (by [@ChrisLoer](https://github.com/ChrisLoer))
-- Fix Handle AddProtocol callback function returning an HTMLImageElement ([#2393](https://github.com/maplibre/maplibre-gl-js/pull/2393)) (by [@pramilk](https://github.com/pramilk))
+- Handle addProtocol callback function returning an HTMLImageElement ([#2393](https://github.com/maplibre/maplibre-gl-js/pull/2393)) (by [@pramilk](https://github.com/pramilk))
 - Fix raster tiles being retained when raster-fade-duration is 0 ([#2445](https://github.com/maplibre/maplibre-gl-js/issues/2445), [#2501](https://github.com/maplibre/maplibre-gl-js/issues/2501)) (by [@ibesora](https://github.com/ibesora))
-- Fix the worker been terminated on setting new style ([#2123](https://github.com/maplibre/maplibre-gl-js/pull/2123)) (by [@pramilk](https://github.com/pramilk))
+- Fix the worker being terminated on setting new style ([#2123](https://github.com/maplibre/maplibre-gl-js/pull/2123)) (by [@pramilk](https://github.com/pramilk))
 - Change how meta key is detected for cooperative gestures ([#2152](https://github.com/maplibre/maplibre-gl-js/pull/2152)) (by [@kevinschaul](https://github.com/kevinschaul))
-- Fix the worker been terminated on setting new style ([#2123](https://github.com/maplibre/maplibre-gl-js/pull/2123)) (by [@pramilk](https://github.com/pramilk))
 - Fix issue ([#1024](https://github.com/maplibre/maplibre-gl-js/issues/1024)) - Zoom center not under cursor when terrain is on (by [@HarelM](https://github.com/HarelM))
 - Fix errors when running style-spec bin scripts and added missing help. Removed unnecessary script 'gl-style-composite'. ([#1971](https://github.com/maplibre/maplibre-gl-js/pull/1971)) (by [@acalcutt](https://github.com/acalcutt))
 - Fix the `slice` expression type ([#1886](https://github.com/maplibre/maplibre-gl-js/issues/1886)) (by [@kevinschaul](https://github.com/kevinschaul))
@@ -1183,7 +2077,7 @@ Most of these changes will not affect your code but read carefully through the l
 - Remove dependency on `@mapbox/gazetteer` which caused some build warnings ([#1757](https://github.com/maplibre/maplibre-gl-js/pull/1757) [#1898](https://github.com/maplibre/maplibre-gl-js/pull/1898)) (by [@AdamS108](https://github.com/AdamS108))
 - Fix `getElevation()` causing uncaught error ([#1650](https://github.com/maplibre/maplibre-gl-js/issues/1650)). (by [@zbigniewmatysek-tomtom](https://github.com/zbigniewmatysek-tomtom))
 - Fix headless benchmark execution especially on VM ([#1732](https://github.com/maplibre/maplibre-gl-js/pull/1732)) (by [@zhangyiatmicrosoft](https://github.com/zhangyiatmicrosoft))
-- fix issue [#860](https://github.com/maplibre/maplibre-gl-js/issues/860) fill-pattern with pixelRatio > 1 is now switched correctly at runtime. ([#1765](https://github.com/maplibre/maplibre-gl-js/pull/1765)) (by [@zhangyiatmicrosoft](https://github.com/zhangyiatmicrosoft))
+- Fix fill-pattern with pixelRatio > 1 not being switched correctly at runtime ([#860](https://github.com/maplibre/maplibre-gl-js/issues/860), [#1765](https://github.com/maplibre/maplibre-gl-js/pull/1765)) (by [@zhangyiatmicrosoft](https://github.com/zhangyiatmicrosoft))
 - Fix the exception that would be thrown on `map.setStyle` when it is passed with transformStyle option and map is initialized without an initial style. ([#1824](https://github.com/maplibre/maplibre-gl-js/pull/1824)) (by [@ambientlight](https://github.com/ambientlight))
 - Fix the behavior of the compass button on touch devices. ([#1852](https://github.com/maplibre/maplibre-gl-js/pull/1852)) (by [@VehpuS](https://github.com/VehpuS))
 - Fix `GeoJSONSource` appearing to never finish loading when calling its `setData` method immediately after adding it to a `Map` due to it not firing a `metadata` `data` event ([#1693](https://github.com/maplibre/maplibre-gl-js/issues/1693)) (by [@vanilla-lake](https://github.com/vanilla-lake))
@@ -1191,6 +2085,7 @@ Most of these changes will not affect your code but read carefully through the l
 - Fix showTileBoundaries to show the first vector source ([#1395](https://github.com/maplibre/maplibre-gl-js/pull/1395)) (by [@jleedev](https://github.com/jleedev))
 - Fix `match` expression type ([#1631](https://github.com/maplibre/maplibre-gl-js/pull/1631)) (by [@lukashass](https://github.com/lukashass))
 - Fix for blurry raster tiles due to raster tiles requests stuck in image queue. ([#2511](https://github.com/maplibre/maplibre-gl-js/pull/2511)) (by [@pramilk](https://github.com/pramilk))
+- Fix an image added in a `styleimagemissing` listener not being returned until it was requested a second time ([#2165](https://github.com/maplibre/maplibre-gl-js/pull/2165)) (by [@ZeLonewolf](https://github.com/ZeLonewolf))
 
 ## 3.0.0-pre.9
 
@@ -1220,7 +2115,7 @@ Most of these changes will not affect your code but read carefully through the l
 ### ✨ Features and improvements
 
 - ⚠️ Breaking - Improve control performance by restricting worker count to a max of 1 except safari browser. ([#2354](https://github.com/maplibre/maplibre-gl-js/pull/2354)) (by [@pramilk](https://github.com/pramilk))
-- Improve performance by using HTMLImageElement to download raster source images when refreshExpiredTiles tiles is false ([#2126](https://github.com/maplibre/maplibre-gl-js/pull/2126)) (by [@pramilk](https://github.com/pramilk))
+- Improve performance by using HTMLImageElement to download raster source images when refreshExpiredTiles is false ([#2126](https://github.com/maplibre/maplibre-gl-js/pull/2126)) (by [@pramilk](https://github.com/pramilk))
 - ⚠️ Breaking - Improve control initial loading performance by forcing fadeDuration to 0 till first idle event ([#2447](https://github.com/maplibre/maplibre-gl-js/pull/2447)) (by [@pramilk](https://github.com/pramilk))
 - ⚠️ Breaking - Remove "mapbox-gl-supported" package from API. If needed, please reference it directly instead of going through MapLibre. ([#2451](https://github.com/maplibre/maplibre-gl-js/pull/2451)) (by [@zhangyiatmicrosoft](https://github.com/zhangyiatmicrosoft))
 - Set fetchPriority for HTMLImageElement to help improve raster heavy scenarios ([#2459](https://github.com/maplibre/maplibre-gl-js/pull/2459)) (by [@pramilk](https://github.com/pramilk))
@@ -1231,27 +2126,28 @@ Most of these changes will not affect your code but read carefully through the l
 ### 🐞 Bug fixes
 
 - Fix `LngLatBounds.extend()` to correctly handle `{ lng: number, lat: number }` coordinates. ([#2425](https://github.com/maplibre/maplibre-gl-js/pull/2425)) (by [@buffalom](https://github.com/buffalom))
-- Fix the accuracy-circle in the geolocate control from randomly resizing. ([#2450](https://github.com/maplibre/maplibre-gl-js/pull/2450)) (by [@Philip2809](https://github.com/Philip2809))
+- Prevent the accuracy-circle in the geolocate control from randomly resizing. ([#2450](https://github.com/maplibre/maplibre-gl-js/pull/2450)) (by [@Philip2809](https://github.com/Philip2809))
 
 ## 3.0.0-pre.5
 
 ### ✨ Features and improvements
 
-- Add queryTerrainElevation allows getting terrain elevation in meters at specific point ([#2264](https://github.com/maplibre/maplibre-gl-js/pull/2264)) (by [@manhcuongincusar1](https://github.com/manhcuongincusar1))
-- Improve performance by sending style layers to worker thread before processing it on main thread to allow parallel processing ([#2131](https://github.com/maplibre/maplibre-gl-js/pull/2131)) (by [@pramilk](https://github.com/pramilk))
-- ⚠️ Breaking - Resize map when container element is resized. The resize related events now has different data associated with it ([#2157](https://github.com/maplibre/maplibre-gl-js/pull/2157)). Previously the originalEvent field was the reason of this change, for example it could be a `resize` event from the browser. Now it is `ResizeObserverEntry`, see more [here](https://developer.mozilla.org/en-US/docs/web/api/resizeobserverentry). (by [@HarelM](https://github.com/HarelM))
+- Add queryTerrainElevation, which allows getting terrain elevation in meters at specific point ([#2279](https://github.com/maplibre/maplibre-gl-js/pull/2279)) (by [@manhcuongincusar1](https://github.com/manhcuongincusar1))
+- Improve performance by sending style layers to worker thread before processing them on main thread to allow parallel processing ([#2131](https://github.com/maplibre/maplibre-gl-js/pull/2131)) (by [@pramilk](https://github.com/pramilk))
+- ⚠️ Breaking - Resize map when container element is resized. The resize related events now have different data associated with them ([#2157](https://github.com/maplibre/maplibre-gl-js/pull/2157)). Previously the originalEvent field was the reason of this change, for example it could be a `resize` event from the browser. Now it is `ResizeObserverEntry`, see more [here](https://developer.mozilla.org/en-US/docs/web/api/resizeobserverentry). (by [@HarelM](https://github.com/HarelM))
 - Add Map.getImage() to retrieve previously-loaded images. ([#2168](https://github.com/maplibre/maplibre-gl-js/pull/2168)) (by [@ZeLonewolf](https://github.com/ZeLonewolf))
 - Add a method to enable/disable cooperative gestures ([#2152](https://github.com/maplibre/maplibre-gl-js/pull/2152)) (by [@kevinschaul](https://github.com/kevinschaul))
 - ⚠️ Breaking - `LngLat.toBounds()` is replaced by a static method `LngLatBounds.fromLngLat()` ([#2188](https://github.com/maplibre/maplibre-gl-js/pull/2188)) (by [@zhangyiatmicrosoft](https://github.com/zhangyiatmicrosoft))
 - Update CONTRIBUTING.md with details on setting up on M1 mac ([#2196](https://github.com/maplibre/maplibre-gl-js/pull/2196)) (by [@llambanna](https://github.com/llambanna))
 - Update default type of originalEvent in MapLibreEvent to be `unknown` ([#2243](https://github.com/maplibre/maplibre-gl-js/pull/2243)) (by [@neodescis](https://github.com/neodescis))
 - Improve performance when forcing full symbol placement by short circuiting pause checks ([#2241](https://github.com/maplibre/maplibre-gl-js/pull/2241)) (by [@schlosna](https://github.com/schlosna))
-- Adding a `warnonce` when terrain and hillshade source are the same ([#2298](https://github.com/maplibre/maplibre-gl-js/pull/2298)) (by [@tempranova](https://github.com/tempranova))
+- Add a `warnonce` when terrain and hillshade source are the same ([#2298](https://github.com/maplibre/maplibre-gl-js/pull/2298)) (by [@tempranova](https://github.com/tempranova))
 - Remove a deprecation warning by removing an empty texture that is no longer being used in the codebase ([#2299](https://github.com/maplibre/maplibre-gl-js/pull/2299)) (by [@IvanSanchez](https://github.com/IvanSanchez))
 - Improve initial loading performance by lazy serializing layers only when needed. ([#2306](https://github.com/maplibre/maplibre-gl-js/pull/2306)) (by [@zhangyiatmicrosoft](https://github.com/zhangyiatmicrosoft))
-- ⚠️ Breaking - Cancel unloaded tile request on zooming in across multiple zoom. Previously these requests were not cancelled. ([#2377](https://github.com/maplibre/maplibre-gl-js/pull/2377)) (by [@pramilk](https://github.com/pramilk))
+- ⚠️ Breaking - Cancel unloaded tile request on zooming in across multiple zooms. Previously these requests were not cancelled. ([#2377](https://github.com/maplibre/maplibre-gl-js/pull/2377)) (by [@pramilk](https://github.com/pramilk))
 - Add validateStyle MapOption to allow disabling style validation for faster performance in production environment. ([#2390](https://github.com/maplibre/maplibre-gl-js/pull/2390)) (by [@pramilk](https://github.com/pramilk))
 - ⚠️ Breaking - Remove support for `hsl` css color in a format that does not comply with the CSS Color specification. Colors defined in `hsl(110, 0.7, 0.055)` format will no longer work, instead it is recommended to use the format with percentages `hsl(110, 70%, 5.5%)`. ([#2376](https://github.com/maplibre/maplibre-gl-js/pull/2376)) (by [@kajkal](https://github.com/kajkal))
+- Add `totalFrames` to the result of `getPerformanceMetrics` ([#2295](https://github.com/maplibre/maplibre-gl-js/pull/2295)) (by [@zhangyiatmicrosoft](https://github.com/zhangyiatmicrosoft))
 
 ### 🐞 Bug fixes
 
@@ -1263,8 +2159,10 @@ Most of these changes will not affect your code but read carefully through the l
 - Fix handling of text-offset with symbol-placement: line ([#2170](https://github.com/maplibre/maplibre-gl-js/issues/2170) and [#2171](https://github.com/maplibre/maplibre-gl-js/issues/2171)) (by [@ChrisLoer](https://github.com/ChrisLoer))
 - Fix geolocate control permissions failure on IOS16 web view with fallback to `window.navigator.geolocation` ([#2359](https://github.com/maplibre/maplibre-gl-js/pull/2359)) (by [@HarelM](https://github.com/HarelM))
 - Prevent unnecessary reload of raster sources when RTL Text Plugin loads ([#2380](https://github.com/maplibre/maplibre-gl-js/issues/2380)) (by [@ChrisLoer](https://github.com/ChrisLoer))
-- Fix Handle AddProtocol callback function returning an HTMLImageElement ([#2393](https://github.com/maplibre/maplibre-gl-js/pull/2393)) (by [@pramilk](https://github.com/pramilk))
+- Handle addProtocol callback function returning an HTMLImageElement ([#2393](https://github.com/maplibre/maplibre-gl-js/pull/2393)) (by [@pramilk](https://github.com/pramilk))
 - Fix raster tiles being retained when raster-fade-duration is 0 ([#2445](https://github.com/maplibre/maplibre-gl-js/issues/2445)) (by [@ibesora](https://github.com/ibesora))
+- Change how meta key is detected for cooperative gestures ([#2152](https://github.com/maplibre/maplibre-gl-js/pull/2152)) (by [@kevinschaul](https://github.com/kevinschaul))
+- Fix an image added in a `styleimagemissing` listener not being returned until it was requested a second time ([#2165](https://github.com/maplibre/maplibre-gl-js/pull/2165)) (by [@ZeLonewolf](https://github.com/ZeLonewolf))
 
 ## 3.0.0-pre.4
 
@@ -1274,19 +2172,17 @@ Most of these changes will not affect your code but read carefully through the l
 - Add types for `workerOptions` and `_options` in `geojson_source.ts` ([#1998](https://github.com/maplibre/maplibre-gl-js/pull/1998)) (by [@IhsenBen](https://github.com/IhsenBen))
 - Add fullscreenstart, fullscreenend events to FullscreenControl ([#2128](https://github.com/maplibre/maplibre-gl-js/pull/2128)) (by [@kevinschaul](https://github.com/kevinschaul))
 - Throttle the image request queue while the map is moving to improve performance ([#2097](https://github.com/maplibre/maplibre-gl-js/pull/2097)) (by [@zhangyiatmicrosoft](https://github.com/zhangyiatmicrosoft))
+- Extract sprite image on demand to reduce memory usage and improve performance by reducing number of getImageData calls ([#1809](https://github.com/maplibre/maplibre-gl-js/pull/1809)) (by [@pramilk](https://github.com/pramilk))
 
 ### 🐞 Bug fixes
 
-- Fix the worker been terminated on setting new style ([#2123](https://github.com/maplibre/maplibre-gl-js/pull/2123)) (by [@pramilk](https://github.com/pramilk))
-- Change how meta key is detected for cooperative gestures ([#2152](https://github.com/maplibre/maplibre-gl-js/pull/2152)) (by [@kevinschaul](https://github.com/kevinschaul))
-- Fix the worker been terminated on setting new style ([#2123](https://github.com/maplibre/maplibre-gl-js/pull/2123)) (by [@pramilk](https://github.com/pramilk))
+- Fix the worker being terminated on setting new style ([#2123](https://github.com/maplibre/maplibre-gl-js/pull/2123)) (by [@pramilk](https://github.com/pramilk))
 
 ## 3.0.0-pre.3
 
 ### ✨ Features and improvements
 
 - Add support for multiple `sprite` declarations in one style file ([#1805](https://github.com/maplibre/maplibre-gl-js/pull/1805)) (by [@smellyshovel](https://github.com/smellyshovel))
-- Extract sprite image on demand to reduce memory usage and improve performance by reducing number of getImageData calls ([#1809](https://github.com/maplibre/maplibre-gl-js/pull/1809)) (by [@pramilk](https://github.com/pramilk))
 
 ### 🐞 Bug fixes
 
@@ -1306,7 +2202,6 @@ Most of these changes will not affect your code but read carefully through the l
 - Speed up the cross tile symbol index in certain circumstances ([#1755](https://github.com/maplibre/maplibre-gl-js/pull/1755)) (by [@mfedderly](https://github.com/mfedderly))
 - Improve rendering speed in scenes with many colliding symbolic icons and labels ([#1757](https://github.com/maplibre/maplibre-gl-js/pull/1757)) (by [@AdamS108](https://github.com/AdamS108))
 - Make request for ImageSource cancelable ([#1802](https://github.com/maplibre/maplibre-gl-js/pull/1802)) (by [@blinkzz](https://github.com/blinkzz))
-- Throttle the image request queue while the map is moving to improve performance ([#2097](https://github.com/maplibre/maplibre-gl-js/pull/2097)) (by [@zhangyiatmicrosoft](https://github.com/zhangyiatmicrosoft))
 
 ### 🐞 Bug fixes
 
@@ -1314,7 +2209,7 @@ Most of these changes will not affect your code but read carefully through the l
 - Remove dependency on `@mapbox/gazetteer` which caused some build warnings ([#1757](https://github.com/maplibre/maplibre-gl-js/pull/1757) [#1898](https://github.com/maplibre/maplibre-gl-js/pull/1898)) (by [@AdamS108](https://github.com/AdamS108))
 - Fix `getElevation()` causing uncaught error ([#1650](https://github.com/maplibre/maplibre-gl-js/issues/1650)). (by [@zbigniewmatysek-tomtom](https://github.com/zbigniewmatysek-tomtom))
 - Fix headless benchmark execution especially on VM ([#1732](https://github.com/maplibre/maplibre-gl-js/pull/1732)) (by [@zhangyiatmicrosoft](https://github.com/zhangyiatmicrosoft))
-- fix issue [#860](https://github.com/maplibre/maplibre-gl-js/issues/860) fill-pattern with pixelRatio > 1 is now switched correctly at runtime. ([#1765](https://github.com/maplibre/maplibre-gl-js/pull/1765)) (by [@zhangyiatmicrosoft](https://github.com/zhangyiatmicrosoft))
+- Fix fill-pattern with pixelRatio > 1 not being switched correctly at runtime ([#860](https://github.com/maplibre/maplibre-gl-js/issues/860), [#1765](https://github.com/maplibre/maplibre-gl-js/pull/1765)) (by [@zhangyiatmicrosoft](https://github.com/zhangyiatmicrosoft))
 - Fix the exception that would be thrown on `map.setStyle` when it is passed with transformStyle option and map is initialized without an initial style. ([#1824](https://github.com/maplibre/maplibre-gl-js/pull/1824)) (by [@ambientlight](https://github.com/ambientlight))
 - Fix the behavior of the compass button on touch devices. ([#1852](https://github.com/maplibre/maplibre-gl-js/pull/1852)) (by [@VehpuS](https://github.com/VehpuS))
 
@@ -1325,6 +2220,7 @@ Most of these changes will not affect your code but read carefully through the l
 - Return a promise from `once` method to allow easier usage of async/await in this case ([#1690](https://github.com/maplibre/maplibre-gl-js/pull/1690)) (by [@HarelM](https://github.com/HarelM))
 - Add pseudo (CSS) fullscreen as a fallback for iPhones ([#1678](https://github.com/maplibre/maplibre-gl-js/pull/1678)) (by [@caspg](https://github.com/caspg))
 - Add `updateData` to `GeoJSONSource` which allows for partial data updates ([#1605](https://github.com/maplibre/maplibre-gl-js/pull/1605)) (by [@mfedderly](https://github.com/mfedderly))
+- Add a RenderPool to render tiles onto textures for 3D ([#1671](https://github.com/maplibre/maplibre-gl-js/pull/1671)) (by [@prozessor13](https://github.com/prozessor13))
 
 ### 🐞 Bug fixes
 
@@ -1335,7 +2231,6 @@ Most of these changes will not affect your code but read carefully through the l
 
 ### ✨ Features and improvements
 
-- Add a RenderPool to render tiles onto textures for 3D ([#1671](https://github.com/maplibre/maplibre-gl-js/pull/1671)) (by [@prozessor13](https://github.com/prozessor13))
 - Add map.getCameraTargetElevation() ([#1558](https://github.com/maplibre/maplibre-gl-js/pull/1558)) (by [@birkskyum](https://github.com/birkskyum))
 - Add `freezeElevation` to `AnimationOptions` to allow smooth camera movement in 3D ([#1514](https://github.com/maplibre/maplibre-gl-js/pull/1514), [#1492](https://github.com/maplibre/maplibre-gl-js/issues/1492)) (by [@prozessor13](https://github.com/prozessor13))
 - ⚠️ Breaking - Remove deprecated `mapboxgl-` css classes ([#1575](https://github.com/maplibre/maplibre-gl-js/pull/1575)) (by [@birkskyum](https://github.com/birkskyum))
@@ -1481,6 +2376,7 @@ Everything from the four previous pre-releases:
 - Add MapGeoJSONFeature type as replacement for MapboxGeoJSONFeature. MapGeoJSONFeature type extends GeoJSONFeature type with layer, source, sourceLayer, and state properties ([#1104](https://github.com/maplibre/maplibre-gl-js/pull/1104)). (by [@nreese](https://github.com/nreese))
 - Fix automatic refreshing of expired raster tiles ([#1106](https://github.com/maplibre/maplibre-gl-js/pull/1106)) (by [@westinrm](https://github.com/westinrm))
 - Fix precision loss in some matrix calculations ([#1105](https://github.com/maplibre/maplibre-gl-js/issues/1105)) (by [@timokorkalainen](https://github.com/timokorkalainen))
+- Do not fire the `data` event for aborted tiles ([#1101](https://github.com/maplibre/maplibre-gl-js/pull/1101)) (by [@vanilla-lake](https://github.com/vanilla-lake))
 
 ## 2.1.8-pre.1
 
@@ -1537,7 +2433,6 @@ Everything from the four previous pre-releases:
 
 ### 🐞 Bug fixes
 
-- Fix postinstall `ts-node` error on non-dev installs ([#900](https://github.com/maplibre/maplibre-gl-js/pull/900)) (by [@birkskyum](https://github.com/birkskyum))
 
 ## 2.1.2
 
@@ -1559,6 +2454,7 @@ Everything from the four previous pre-releases:
 ### 🐞 Bug fixes
 
 - Fix stale tiles being shown when calling VectorTileSource#setTiles while the map is moving. ([#913](https://github.com/maplibre/maplibre-gl-js/pull/913)) (by [@vanilla-lake](https://github.com/vanilla-lake))
+- Fix postinstall `ts-node` error on non-dev installs ([#900](https://github.com/maplibre/maplibre-gl-js/pull/900)) (by [@birkskyum](https://github.com/birkskyum))
 
 ## 2.1.0
 
@@ -1566,7 +2462,6 @@ Everything from the four previous pre-releases:
 
 - Add `icon-overlap` and `text-overlap` symbol layout properties ([#347](https://github.com/maplibre/maplibre-gl-js/pull/347)) (by [@drwestco](https://github.com/drwestco))
 - Deprecate `icon-allow-overlap` and `text-allow-overlap` symbol layout properties. `icon-overlap` and `text-overlap` are their replacements. ([#347](https://github.com/maplibre/maplibre-gl-js/pull/347)) (by [@drwestco](https://github.com/drwestco))
-- Remove node package chalk from devDependencies ([#789](https://github.com/maplibre/maplibre-gl-js/pull/789)). (by [@astridx](https://github.com/astridx))
 - Allow setting a custom pixel ratio by adding a `MapOptions#pixelRatio` property and a `Map#setPixelRatio` method. Since a high `devicePixelRatio` value can lead to performance and display problems, it is done at your own risk. ([#769](https://github.com/maplibre/maplibre-gl-js/issues/769)) (by [@vanilla-lake](https://github.com/vanilla-lake))
 
 ## 2.0.5
@@ -1610,28 +2505,29 @@ Everything from the four previous pre-releases:
 ### Features and improvements
 
 - Migrated the production code to typescript ([#209](https://github.com/maplibre/maplibre-gl-js/pull/209)) (by [@HarelM](https://github.com/HarelM))
-- ** Breaking Change ** removed `version` from the public API
-- ** Breaking Change ** stopped supporting IE (internet explorer)
-- ** Breaking Change ** stopped supporting Chrome 49-65. Chrome 66+ required. For Chrome 49-65 support use version 1.15.2.
-- ** Breaking Change ** removed all code related to `accessToken` and Mapbox specific urls starting with `mapbox://`. Telemetry and tracking code was removed.
-- ** Breaking Change ** removed `baseApiUrl` as it was used only for Mapbox related urls
-- ** Breaking Change ** typescript typings have changed:
-  - `Style` => `StyleSpecification`
-  - `AnyLayer` => `LayerSpecification`
-  - `AnySourceData` => `SourceSpecification`
-  - `MapboxEvent` => `MapLibreEvent`
-  - `MapboxOptions` => `MapOptions`
-  - `MapBoxZoomEvent` => `MapLibreZoomEvent`
-  - `*SourceRaw` + `*SourceOptions` => `*SourceSpecification`
-  - `*Source` (source implementation definition) were removed
-  - `*Layer` => `*LayerSpecification`
-  - `*Paint` => `*LayerSpecification['paint']`
-  - `*Layout` => `*LayerSpecification['layout']`
-  - `MapboxGeoJSONFeature` => `GeoJSONFeature`
+- **Breaking Change** removed `version` from the public API
+- **Breaking Change** stopped supporting IE (internet explorer)
+- **Breaking Change** stopped supporting Chrome 49-65. Chrome 66+ required. For Chrome 49-65 support use version 1.15.2.
+- **Breaking Change** removed all code related to `accessToken` and Mapbox specific urls starting with `mapbox://`. Telemetry and tracking code was removed.
+- **Breaking Change** removed `baseApiUrl` as it was used only for Mapbox related urls
+- **Breaking Change** typescript typings have changed:
+    - `Style` => `StyleSpecification`
+    - `AnyLayer` => `LayerSpecification`
+    - `AnySourceData` => `SourceSpecification`
+    - `MapboxEvent` => `MapLibreEvent`
+    - `MapboxOptions` => `MapOptions`
+    - `MapBoxZoomEvent` => `MapLibreZoomEvent`
+    - `*SourceRaw` + `*SourceOptions` => `*SourceSpecification`
+    - `*Source` (source implementation definition) were removed
+    - `*Layer` => `*LayerSpecification`
+    - `*Paint` => `*LayerSpecification['paint']`
+    - `*Layout` => `*LayerSpecification['layout']`
+    - `MapboxGeoJSONFeature` => `GeoJSONFeature`
 - Added `redraw` function to map ([#206](https://github.com/maplibre/maplibre-gl-js/issues/206)) (by [@fredj](https://github.com/fredj))
 - Improve attribution controls accessibility. See ([#359](https://github.com/maplibre/maplibre-gl-js/issues/359)) (by [@astridx](https://github.com/astridx))
 - Allow maxPitch value up to 85, use values greater than 60 at your own risk ([#574](https://github.com/maplibre/maplibre-gl-js/pull/574)) (by [@kibala145](https://github.com/kibala145))
 - `getImage` uses createImageBitmap when supported ([#650](https://github.com/maplibre/maplibre-gl-js/pull/650)) (by [@clementgayvallet](https://github.com/clementgayvallet))
+- Replace `{ratio}` in tile URLs with `@2x` on high-DPI screens, to load high-resolution raster tiles ([#141](https://github.com/maplibre/maplibre-gl-js/issues/141), [#637](https://github.com/maplibre/maplibre-gl-js/pull/637), [#642](https://github.com/maplibre/maplibre-gl-js/pull/642)) (by [@xabbu42](https://github.com/xabbu42))
 
 ### 🐞 Bug fixes
 
@@ -1644,25 +2540,30 @@ Everything from the four previous pre-releases:
 - Fix MapDataEvent#isSourceLoaded being true in GeoJSONSource "dataloading" event handlers ([#694](https://github.com/maplibre/maplibre-gl-js/issues/694)) (by [@vanilla-lake](https://github.com/vanilla-lake))
 - Fix events being fired after Map#remove has been called when the WebGL context is lost and restored ([#726](https://github.com/maplibre/maplibre-gl-js/issues/726)) (by [@vanilla-lake](https://github.com/vanilla-lake))
 - Fix nested expressions types definition ([#757](https://github.com/maplibre/maplibre-gl-js/pull/757)) (by [@j8seangel](https://github.com/j8seangel))
+- Open the attribution by default when the attribution control is not compact ([#643](https://github.com/maplibre/maplibre-gl-js/pull/643)) (by [@astridx](https://github.com/astridx))
+
+## 1.15.3
+
+- Publish the 1.x line under the `v1` npm dist tag ([#1172](https://github.com/maplibre/maplibre-gl-js/pull/1172))
 
 ## 1.15.2
 
 ### 🐞 Bug fixes
 
-- Fix breaking changes introduced in v1.15.0 by adoption dual naming scheme for CSS class names ([#203](https://github.com/maplibre/maplibre-gl-js/pull/203)) (by [@p-j](https://github.com/p-j))
+- Fix breaking changes introduced in v1.15.0 by adopting a dual naming scheme for CSS class names ([#203](https://github.com/maplibre/maplibre-gl-js/pull/203)) (by [@p-j](https://github.com/p-j))
 
 ## 1.15.1
 
 ### 🐞 Bug fixes
 
-- Add void return for some method declaration to match TS strict mode ([#194](https://github.com/maplibre/maplibre-gl-js/pull/194)) (by [@ArthurMetzger](https://github.com/ArthurMetzger))
+- Add void return for some method declarations to match TS strict mode ([#194](https://github.com/maplibre/maplibre-gl-js/pull/194)) (by [@ArthurMetzger](https://github.com/ArthurMetzger))
 - Fix css leftovers ([#83](https://github.com/maplibre/maplibre-gl-js/issues/83)) (by [@HarelM](https://github.com/HarelM))
 
 ## 1.15.0
 
 ### Features and improvements
 
-- ** Breaking Change: ** Rename css classes ([#83](https://github.com/maplibre/maplibre-gl-js/issues/83)) (by [@HarelM](https://github.com/HarelM))
+- **Breaking Change:** Rename css classes ([#83](https://github.com/maplibre/maplibre-gl-js/issues/83)) (by [@HarelM](https://github.com/HarelM))
 - Added custom protocol support to allow overriding ajax calls ([#29](https://github.com/maplibre/maplibre-gl-js/issues/29)) (by [@HarelM](https://github.com/HarelM))
 - Added setTransformRequest to map ([#159](https://github.com/maplibre/maplibre-gl-js/pull/159)) (by [@thaddmt](https://github.com/thaddmt))
 - Publish @maplibre/maplibre-gl-style-spec v14.0.0 on NPM ([#149](https://github.com/maplibre/maplibre-gl-js/pull/149)) (by [@wipfli](https://github.com/wipfli))
@@ -1677,6 +2578,7 @@ Everything from the four previous pre-releases:
 ### 🐞 Bug fixes
 
 - Prevented attribution button from submitting form ([#178](https://github.com/maplibre/maplibre-gl-js/issues/178)) (by [@BartInTheField](https://github.com/BartInTheField))
+- Fix the right side of the logo being cropped ([#127](https://github.com/maplibre/maplibre-gl-js/pull/127)) (by [@Caerbannog](https://github.com/Caerbannog))
 
 ## 1.14.0
 
@@ -1688,10 +2590,10 @@ Everything from the four previous pre-releases:
 ### 🐞 Bug fixes
 
 - Rename SVGs mapboxgl-ctrl-\*.svg to maplibregl ([#85](https://github.com/maplibre/maplibre-gl-js/pull/85)) (by [@nyurik](https://github.com/nyurik))
-- fix ImageSource not working in FF/Safari ([#87](https://github.com/maplibre/maplibre-gl-js/pull/87)) (by [@lseelenbinder](https://github.com/lseelenbinder))
+- Fix ImageSource not working in FF/Safari ([#87](https://github.com/maplibre/maplibre-gl-js/pull/87)) (by [@lseelenbinder](https://github.com/lseelenbinder))
 - Update HTML debug files to use MapLibre in titles ([#84](https://github.com/maplibre/maplibre-gl-js/pull/84)) (by [@nyurik](https://github.com/nyurik))
-- fix CI checksize job to use maplibre name ([#86](https://github.com/maplibre/maplibre-gl-js/pull/86)) (by [@nyurik](https://github.com/nyurik))
-- Move output files from mapbox._ to maplibre._ ([#75](https://github.com/maplibre/maplibre-gl-js/pull/75)) (by [@Joxit](https://github.com/Joxit))
+- Fix CI checksize job to use maplibre name ([#86](https://github.com/maplibre/maplibre-gl-js/pull/86)) (by [@nyurik](https://github.com/nyurik))
+- Move output files from `mapbox.*` to `maplibre.*` ([#75](https://github.com/maplibre/maplibre-gl-js/pull/75)) (by [@Joxit](https://github.com/Joxit))
 - Remove mapbox specifics and branding from .github ([#64](https://github.com/maplibre/maplibre-gl-js/pull/64)) (by [@marcelnormann](https://github.com/marcelnormann))
 - Fix a bug where mapbox-gl-js is no longer licensed as open source, but we owe immeasurable gratitude to Mapbox for releasing all their initial code to the community under BSD-3 license.
 
@@ -1700,19 +2602,19 @@ Everything from the four previous pre-releases:
 ### ✨ Features and improvements
 
 - Improve accessibility by fixing issues reported by WCAG 2.1. [#9991](https://github.com/mapbox/mapbox-gl-js/pull/9991)
-- Improve accessibility when opening a popup by immediately focusing on the content. [#9774](https://github.com/mapbox/mapbox-gl-js/pull/9774) (by [@watofundefined](https://github.com/watofundefined)))
-- Improve rendering performance of symbols with `symbol-sort-key`. [#9751](https://github.com/mapbox/mapbox-gl-js/pull/9751) (by [@osvodef](https://github.com/osvodef)))
-- Add `Marker` `clickTolerance` option. [#9640](https://github.com/mapbox/mapbox-gl-js/pull/9640) (by [@ChristopherChudzicki](https://github.com/ChristopherChudzicki)))
+- Improve accessibility when opening a popup by immediately focusing on the content. [#9774](https://github.com/mapbox/mapbox-gl-js/pull/9774) (by [@watofundefined](https://github.com/watofundefined))
+- Improve rendering performance of symbols with `symbol-sort-key`. [#9751](https://github.com/mapbox/mapbox-gl-js/pull/9751) (by [@osvodef](https://github.com/osvodef))
+- Add `Marker` `clickTolerance` option. [#9640](https://github.com/mapbox/mapbox-gl-js/pull/9640) (by [@ChristopherChudzicki](https://github.com/ChristopherChudzicki))
 - Add `Map` `hasControl` method. [#10035](https://github.com/mapbox/mapbox-gl-js/pull/10035)
-- Add `Popup` `setOffset` method. [#9946](https://github.com/mapbox/mapbox-gl-js/pull/9946) (by [@jutaz](https://github.com/jutaz)))
-- Add `KeyboardHandler` `disableRotation` and `enableRotation` methods. [#10072](https://github.com/mapbox/mapbox-gl-js/pull/10072) (by [@jmbott](https://github.com/jmbott)))
+- Add `Popup` `setOffset` method. [#9946](https://github.com/mapbox/mapbox-gl-js/pull/9946) (by [@jutaz](https://github.com/jutaz))
+- Add `KeyboardHandler` `disableRotation` and `enableRotation` methods. [#10072](https://github.com/mapbox/mapbox-gl-js/pull/10072) (by [@jmbott](https://github.com/jmbott))
 
 ### 🐞 Bug fixes
 
-- Fix a bug where `queryRenderedFeatures` didn't properly expose the paint values if they were data-driven. [#10074](https://github.com/mapbox/mapbox-gl-js/pull/10074) (by [@osvodef](https://github.com/osvodef)))
+- Fix a bug where `queryRenderedFeatures` didn't properly expose the paint values if they were data-driven. [#10074](https://github.com/mapbox/mapbox-gl-js/pull/10074) (by [@osvodef](https://github.com/osvodef))
 - Fix a bug where attribution didn't update when layer visibility changed during zooming. [#9943](https://github.com/mapbox/mapbox-gl-js/pull/9943)
-- Fix a bug where hash control conflicted with external history manipulation (e.g. in single-page apps). [#9960](https://github.com/mapbox/mapbox-gl-js/pull/9960) (by [@raegen](https://github.com/raegen)))
-- Fix a bug where `fitBounds` had an unexpected result with non-zero bearing and uneven padding. [#9821](https://github.com/mapbox/mapbox-gl-js/pull/9821) (by [@allison-strandberg](https://github.com/allison-strandberg)))
+- Fix a bug where hash control conflicted with external history manipulation (e.g. in single-page apps). [#9960](https://github.com/mapbox/mapbox-gl-js/pull/9960) (by [@raegen](https://github.com/raegen))
+- Fix a bug where `fitBounds` had an unexpected result with non-zero bearing and uneven padding. [#9821](https://github.com/mapbox/mapbox-gl-js/pull/9821) (by [@allison-strandberg](https://github.com/allison-strandberg))
 - Fix HTTP support when running GL JS against [Mapbox Atlas](https://www.mapbox.com/atlas). [#10090](https://github.com/mapbox/mapbox-gl-js/pull/10090)
 - Fix a bug where the `within` expression didn't work in `querySourceFeatures`. [#9933](https://github.com/mapbox/mapbox-gl-js/pull/9933)
 - Fix a bug where `Popup` content HTML element was removed on `setDOMContent`. [#10036](https://github.com/mapbox/mapbox-gl-js/pull/10036)
@@ -1730,7 +2632,7 @@ We intend to remove support for Internet Explorer 11 in a future release of GL J
 - Add methods for changing a vector tile source dynamically (e.g. `setTiles`, `setUrl`). [#8048](https://github.com/mapbox/mapbox-gl-js/pull/8048) (by [@stepankuzmin](https://github.com/stepankuzmin))
 - Add a `filter` option for GeoJSON sources to filter out features prior to processing (e.g. before clustering). [#9864](https://github.com/mapbox/mapbox-gl-js/pull/9864)
 - Vastly increase precision of `line-gradient` for long lines. [#9694](https://github.com/mapbox/mapbox-gl-js/pull/9694)
-- Improve `raster-dem` sources to properly support the `maxzoom` option and overzooming. [#9789](https://github.com/mapbox/mapbox-gl-js/pull/9789) (by [@brendan-ward](@brendanhttps://github.com/ward))
+- Improve `raster-dem` sources to properly support the `maxzoom` option and overzooming. [#9789](https://github.com/mapbox/mapbox-gl-js/pull/9789) (by [@brendan-ward](https://github.com/brendan-ward))
 
 ### 🐞 Bug fixes
 
@@ -1758,7 +2660,7 @@ We intend to remove support for Internet Explorer 11 in a future release of GL J
 
 ### 🐞 Bug fixes
 
-- Fix a bug where map got stuck in a DragRotate interaction if it's mouseup occurred outside of the browser window or iframe.([#9512](https://github.com/mapbox/mapbox-gl-js/pull/9512))
+- Fix a bug where map got stuck in a DragRotate interaction if its mouseup occurred outside of the browser window or iframe.([#9512](https://github.com/mapbox/mapbox-gl-js/pull/9512))
 - Fix potential visual regression for `*-pattern` properties on AMD graphics card vendor.([#9681](https://github.com/mapbox/mapbox-gl-js/pull/9681))
 - Fix zooming with a double tap on iOS Safari 13.([#9757](https://github.com/mapbox/mapbox-gl-js/pull/9757))
 - Removed a misleading `geometry exceeds allowed extent` warning when using Mapbox Streets vector tiles.([#9753](https://github.com/mapbox/mapbox-gl-js/pull/9753))
@@ -1777,7 +2679,7 @@ We intend to remove support for Internet Explorer 11 in a future release of GL J
 - Fix markers interrupting touch gestures ([#9675](https://github.com/mapbox/mapbox-gl-js/issues/9675), fixed by [#9683](https://github.com/mapbox/mapbox-gl-js/pull/9683))
 - Fix bug where `map.isMoving()` returned true while map was not moving ([#9647](https://github.com/mapbox/mapbox-gl-js/issues/9647), fixed by [#9679](https://github.com/mapbox/mapbox-gl-js/pull/9679))
 - Fix regression that prevented `touchmove` events from firing during gestures ([#9676](https://github.com/mapbox/mapbox-gl-js/issues/9676), fixed by [#9685](https://github.com/mapbox/mapbox-gl-js/pull/9685))
-- Fix `image` expression evaluation which was broken under certain conditions ([#9630](https://github.com/mapbox/mapbox-gl-js/issues/9630), fixed by [#9685](https://github.com/mapbox/mapbox-gl-js/pull/9668))
+- Fix `image` expression evaluation which was broken under certain conditions ([#9630](https://github.com/mapbox/mapbox-gl-js/issues/9630), fixed by [#9668](https://github.com/mapbox/mapbox-gl-js/pull/9668))
 - Fix nested `within` expressions in filters not evaluating correctly ([#9605](https://github.com/mapbox/mapbox-gl-js/issues/9605), fixed by [#9611](https://github.com/mapbox/mapbox-gl-js/pull/9611))
 - Fix potential `undefined` paint variable in `StyleLayer` ([#9688](https://github.com/mapbox/mapbox-gl-js/pull/9688)) (by [mannnick24](https://github.com/mannnick24))
 
@@ -1812,7 +2714,7 @@ This release significantly refactors and improves gesture handling on desktop an
 - Fix a bug where the `within` expression would return inconsistent values for points on tile boundaries ([#9411](https://github.com/mapbox/mapbox-gl-js/issues/9411), [#9428](https://github.com/mapbox/mapbox-gl-js/pull/9428))
 - Fix a bug where the `within` expression would incorrectly evaluate geometries that cross the antimeridian ([#9440](https://github.com/mapbox/mapbox-gl-js/pull/9440))
 - Fix possible undefined exception on paint variable of style layer ([#9437](https://github.com/mapbox/mapbox-gl-js/pull/9437)) (by [mannnick24](https://github.com/mannnick24))
-- Upgrade minimist to ^1.2.5 to get fix for security issue [CVE-2020-7598](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-7598) upstream ([#9425](https://github.com/mapbox/mapbox-gl-js/issues/9431), fixed by [#9425](https://github.com/mapbox/mapbox-gl-js/pull/9425)) (by [watson](https://github.com/watson))
+- Upgrade minimist to ^1.2.5 to get fix for security issue [CVE-2020-7598](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-7598) upstream ([#9425](https://github.com/mapbox/mapbox-gl-js/pull/9425), fixed by [#9425](https://github.com/mapbox/mapbox-gl-js/pull/9425)) (by [watson](https://github.com/watson))
 
 ## 1.9.1
 
@@ -1851,7 +2753,7 @@ This release also fixes several long-standing bugs and unintentional rendering b
 - Fix a rendering error for very old versions of Chrome (ca. 2016) where text would appear much bigger than intended ([#9349](https://github.com/mapbox/mapbox-gl-js/pull/9349))
 - Prevent exception resulting from `line-dash-array` of empty length ([#9385](https://github.com/mapbox/mapbox-gl-js/pull/9385))
 - Fix a bug where `icon-image` expression that evaluates to an empty string (`''`) produced a warning ([#9380](https://github.com/mapbox/mapbox-gl-js/pull/9380))
-- Fix a bug where certain `popup` methods threw errors when accessing the container element before it was created, fixes [#9429](https://github.com/mapbox/mapbox-gl-js/issues/9429)([#9433](https://github.com/mapbox/mapbox-gl-js/pull/9433))
+- Fix a bug where certain `popup` methods threw errors when accessing the container element before it was created, fixes [#9429](https://github.com/mapbox/mapbox-gl-js/issues/9429) ([#9433](https://github.com/mapbox/mapbox-gl-js/pull/9433))
 
 ## 1.8.1
 
@@ -1863,8 +2765,8 @@ This release also fixes several long-standing bugs and unintentional rendering b
 
 - Reduce size of line atlas by removing unused channels ([#9232](https://github.com/mapbox/mapbox-gl-js/pull/9232))
 - Prevent empty buffers from being created for debug data when unused ([#9237](https://github.com/mapbox/mapbox-gl-js/pull/9237))
-- Add space between distance and unit in scale control ([#9276](https://github.com/mapbox/mapbox-gl-js/pull/9276)) (by [gely](https://api.github.com/users/gely)) and ([#9284](https://github.com/mapbox/mapbox-gl-js/pull/9284)) (by [pakastin](https://api.github.com/users/pakastin))
-- Add a `showAccuracyCircle` option to GeolocateControl that shows the accuracy of the user's location as a transparent circle. Mapbox GL JS will show this circle by default. ([#9253](https://github.com/mapbox/mapbox-gl-js/pull/9253)) (by [Meekohi](https://api.github.com/users/Meekohi))
+- Add space between distance and unit in scale control ([#9276](https://github.com/mapbox/mapbox-gl-js/pull/9276)) (by [gely](https://github.com/gely)) and ([#9284](https://github.com/mapbox/mapbox-gl-js/pull/9284)) (by [pakastin](https://github.com/pakastin))
+- Add a `showAccuracyCircle` option to GeolocateControl that shows the accuracy of the user's location as a transparent circle. Mapbox GL JS will show this circle by default. ([#9253](https://github.com/mapbox/mapbox-gl-js/pull/9253)) (by [Meekohi](https://github.com/Meekohi))
 - Implemented a new tile coverage algorithm to enable level-of-detail support in a future release ([#8975](https://github.com/mapbox/mapbox-gl-js/pull/8975))
 
 ### 🐞 Bug fixes
@@ -1878,7 +2780,7 @@ This release also fixes several long-standing bugs and unintentional rendering b
 - Fix visual artifact for `line-dasharray` ([#9246](https://github.com/mapbox/mapbox-gl-js/pull/9246))
 - Fixed a bug in the GeolocateControl which resulted in an error when `trackUserLocation` was `false` and the control was removed before the Geolocation API had returned a location ([#9291](https://github.com/mapbox/mapbox-gl-js/pull/9291))
 - Fix `promoteId` for line layers ([#9210](https://github.com/mapbox/mapbox-gl-js/pull/9210))
-- Improve accuracy of distance calculations ([#9202](https://github.com/mapbox/mapbox-gl-js/pull/9202)) (by [Meekohi](https://api.github.com/users/Meekohi))
+- Improve accuracy of distance calculations ([#9202](https://github.com/mapbox/mapbox-gl-js/pull/9202)) (by [Meekohi](https://github.com/Meekohi))
 
 ## 1.7.0
 
@@ -1926,7 +2828,7 @@ This release also fixes several long-standing bugs and unintentional rendering b
 - Add `minPitch` and `maxPitch` map options ([#8834](https://github.com/mapbox/mapbox-gl-js/pull/8834))
 - Add `rotation`, `rotationAlignment` and `pitchAlignment` options to markers ([#8836](https://github.com/mapbox/mapbox-gl-js/pull/8836)) (by [@dburnsii](https://github.com/dburnsii))
 - Add methods to Popup to manipulate container class names ([#8759](https://github.com/mapbox/mapbox-gl-js/pull/8759)) (by [Ashot-KR](https://github.com/Ashot-KR))
-- Add configurable inertia settings for panning (by [@aMoniker](https://github.com/aMoniker))) ([#8887](https://github.com/mapbox/mapbox-gl-js/pull/8887))
+- Add configurable inertia settings for panning (by [@aMoniker](https://github.com/aMoniker)) ([#8887](https://github.com/mapbox/mapbox-gl-js/pull/8887))
 - Add ability to localize UI controls ([#8095](https://github.com/mapbox/mapbox-gl-js/pull/8095)) (by [@dmytro-gokun](https://github.com/dmytro-gokun))
 - Add LatLngBounds.contains() method ([#7512](https://github.com/mapbox/mapbox-gl-js/issues/7512), fixed by [#8200](https://github.com/mapbox/mapbox-gl-js/pull/8200))
 - Add option to load rtl-text-plugin lazily ([#8865](https://github.com/mapbox/mapbox-gl-js/pull/8865))
@@ -1936,7 +2838,7 @@ This release also fixes several long-standing bugs and unintentional rendering b
 
 - Allow rendering full world smaller than 512px. To restore the previous limit call `map.setMinZoom(0)` ([#9028](https://github.com/mapbox/mapbox-gl-js/pull/9028))
 - Add an es modules build for mapbox-gl-style-spec in dist/ ([#8247](https://github.com/mapbox/mapbox-gl-js/pull/8247)) (by [@ahocevar](https://github.com/ahocevar))
-- Add 'image/webp,_/_' accept header to fetch/ajax image requests when webp supported ([#8262](https://github.com/mapbox/mapbox-gl-js/pull/8262))
+- Add `image/webp,*/*` accept header to fetch/ajax image requests when webp supported ([#8262](https://github.com/mapbox/mapbox-gl-js/pull/8262))
 - Improve documentation for setStyle, getStyle, and isStyleLoaded ([#8807](https://github.com/mapbox/mapbox-gl-js/pull/8807))
 
 ### 🐞 Bug Fixes
@@ -1961,7 +2863,7 @@ This patch introduces two workarounds that address longstanding issues related t
 
 ### 🍏 Improvements
 
-- Implement workaround for memory leak in Safari when using the `CacheStorage` API. ([#8856](https://github.com/mapbox/mapbox-gl-js/pull/8956))
+- Implement workaround for memory leak in Safari when using the `CacheStorage` API. ([#8956](https://github.com/mapbox/mapbox-gl-js/pull/8956))
 - Implement workaround for memory leak in Safari when using `Transferable` objects to transfer `ArrayBuffers` to WebWorkers. If GL-JS detects that it is running in Safari, the use of `Transferables` to transfer data to WebWorkers is disabled. ([#9003](https://github.com/mapbox/mapbox-gl-js/pull/9003))
 - Improve animation performance when using `map.setData`. ([#8913](https://github.com/mapbox/mapbox-gl-js/pull/8913)) (by [msbarry](https://github.com/msbarry))
 
@@ -1969,7 +2871,7 @@ This patch introduces two workarounds that address longstanding issues related t
 
 ### ✨ Features
 
-- Add disabled icon to GeolocateControl if user denies geolocation permission. [#8871](https://github.com/mapbox/mapbox-gl-js/pull/8871))
+- Add disabled icon to GeolocateControl if user denies geolocation permission ([#8871](https://github.com/mapbox/mapbox-gl-js/pull/8871))
 - Add `outofmaxbounds` event to GeolocateControl, which is emitted when the user is outside of `map.maxBounds` ([#8756](https://github.com/mapbox/mapbox-gl-js/pull/8756)) (by [MoradiDavijani](https://github.com/MoradiDavijani))
 - Add `mapboxgl.getRTLTextPluginStatus()` to query the current status of the `rtl-text-plugin` to make it easier to allow clearing the plugin when necessary. (ref. [#7869](https://github.com/mapbox/mapbox-gl-js/issues/7869)) ([#8864](https://github.com/mapbox/mapbox-gl-js/pull/8864))
 - Allow `hash` Map option to be set as a string, which sets the map hash in the url to a custom query parameter. ([#8603](https://github.com/mapbox/mapbox-gl-js/pull/8603)) (by [SebCorbin](https://github.com/SebCorbin))
@@ -2032,7 +2934,7 @@ This patch introduces two workarounds that address longstanding issues related t
 ### 🐞 Bug Fixes
 
 - Fix a race condition that produced an error when a map was removed while reloading a source. [#8711](https://github.com/mapbox/mapbox-gl-js/pull/8711)
-- Fix a race condition were `render` event was sometimes not fired after `load` event in IE11. [#8708](https://github.com/mapbox/mapbox-gl-js/pull/8708)
+- Fix a race condition where `render` event was sometimes not fired after `load` event in IE11. [#8708](https://github.com/mapbox/mapbox-gl-js/pull/8708)
 
 ## 1.3.0
 
@@ -2072,13 +2974,13 @@ This patch introduces two workarounds that address longstanding issues related t
 
 ### Features and improvements
 
-- Add `*-sort-key` layout property for circle, fill, and line layers, to dictate which features appear above others within a single layer([#8467](https://github.com/mapbox/mapbox-gl-js/pull/8467))
+- Add `*-sort-key` layout property for circle, fill, and line layers, to dictate which features appear above others within a single layer ([#8467](https://github.com/mapbox/mapbox-gl-js/pull/8467))
 - Add ability to instantiate maps with specific access tokens ([#8364](https://github.com/mapbox/mapbox-gl-js/pull/8364))
 - Accommodate `prefers-reduced-motion` settings in browser ([#8494](https://github.com/mapbox/mapbox-gl-js/pull/8494))
 - Add Map `visualizePitch` option that tilts the compass as the map pitches ([#8208](https://github.com/mapbox/mapbox-gl-js/issues/8208), fixed by [#8296](https://github.com/mapbox/mapbox-gl-js/pull/8296)) (by [pakastin](https://github.com/pakastin))
 - Make source options take precedence over TileJSON ([#8232](https://github.com/mapbox/mapbox-gl-js/pull/8232)) (by [jingsam](https://github.com/jingsam))
 - Make requirements for text offset properties more precise ([#8418](https://github.com/mapbox/mapbox-gl-js/pull/8418))
-- Expose `convertFilter` API in the style specification ([#8493](https://github.com/mapbox/mapbox-gl-js/pull/8493)
+- Expose `convertFilter` API in the style specification ([#8493](https://github.com/mapbox/mapbox-gl-js/pull/8493))
 
 ### Bug fixes
 
@@ -2097,7 +2999,7 @@ This patch introduces two workarounds that address longstanding issues related t
 
 - Fix unbounded memory growth caused by failure to cancel requests to the cache ([#8472](https://github.com/mapbox/mapbox-gl-js/pull/8472))
 - Fix unbounded memory growth caused by failure to cancel requests in IE ([#8481](https://github.com/mapbox/mapbox-gl-js/issues/8481))
-- Fix performance of getting tiles from the cache ([#8489](https://github.com/mapbox/mapbox-gl-js/pull/8449))
+- Fix performance of getting tiles from the cache ([#8449](https://github.com/mapbox/mapbox-gl-js/pull/8449))
 
 ## 1.1.0
 
@@ -2258,13 +3160,13 @@ For further information on the pricing changes, you can read our [blog post](htt
 - Fixes resetting map's pitch to 0 if initial bounds is set ([#7617](https://github.com/mapbox/mapbox-gl-js/pull/7617)) (by [stepankuzmin](https://github.com/stepankuzmin))
 - Fix occasional failure to load images after multiple image request abortions [#7641](https://github.com/mapbox/mapbox-gl-js/pull/7641)
 - Update repo url to correct one ([#7486](https://github.com/mapbox/mapbox-gl-js/pull/7486)) (by [nicholas-l](https://github.com/nicholas-l))
-- Fix bug where symbols where sometimes not rendered immediately ([#7610](https://github.com/mapbox/mapbox-gl-js/pull/7610))
+- Fix bug where symbols were sometimes not rendered immediately ([#7610](https://github.com/mapbox/mapbox-gl-js/pull/7610))
 - Fix bug where cameraForBounds returns incorrect CameraOptions with asymmetrical padding/offset ([#7517](https://github.com/mapbox/mapbox-gl-js/issues/7517), fixed by [#7518](https://github.com/mapbox/mapbox-gl-js/pull/7518)) (by [mike-marcacci](https://github.com/mike-marcacci))
 - Use diff+patch approach to map.setStyle when the parameter is a URL ([#4025](https://github.com/mapbox/mapbox-gl-js/issues/4025), fixed by [#7562](https://github.com/mapbox/mapbox-gl-js/pull/7562))
 - Begin touch zoom immediately when rotation disabled ([#7582](https://github.com/mapbox/mapbox-gl-js/pull/7582)) (by [msbarry](https://github.com/msbarry))
 - Fix symbol rendering under opaque fill layers ([#7612](https://github.com/mapbox/mapbox-gl-js/pull/7612))
 - Fix shaking by aligning raster sources to pixel grid only when map is idle ([#7426](https://github.com/mapbox/mapbox-gl-js/pull/7426))
-- Fix raster layers in Edge 18 by disabling it's incomplete WebP support ([#7687](https://github.com/mapbox/mapbox-gl-js/pull/7687))
+- Fix raster layers in Edge 18 by disabling its incomplete WebP support ([#7687](https://github.com/mapbox/mapbox-gl-js/pull/7687))
 - Fix memory leak in hillshade layer ([#7691](https://github.com/mapbox/mapbox-gl-js/pull/7691))
 - Fix disappearing custom layers ([#7711](https://github.com/mapbox/mapbox-gl-js/pull/7711))
 
@@ -2284,12 +3186,12 @@ November 7, 2018
 - Show attribution only for used sources ([#7384](https://github.com/mapbox/mapbox-gl-js/pull/7384))
 - Add telemetry event to log map loads ([#7431](https://github.com/mapbox/mapbox-gl-js/pull/7431))
 - **Tighten style validation**
-  - Disallow expressions as stop values ([#7396](https://github.com/mapbox/mapbox-gl-js/pull/7396))
-  - Disallow `feature-state` expressions in filters ([#7366](https://github.com/mapbox/mapbox-gl-js/pull/7366))
+    - Disallow expressions as stop values ([#7396](https://github.com/mapbox/mapbox-gl-js/pull/7396))
+    - Disallow `feature-state` expressions in filters ([#7366](https://github.com/mapbox/mapbox-gl-js/pull/7366))
 
 ### 🐛 Bug fixes
 
-- Fix for GeoJSON geometries not working when coincident with tile boundaries([#7436](https://github.com/mapbox/mapbox-gl-js/issues/7436), fixed by [#7448](https://github.com/mapbox/mapbox-gl-js/pull/7448))
+- Fix for GeoJSON geometries not working when coincident with tile boundaries ([#7436](https://github.com/mapbox/mapbox-gl-js/issues/7436), fixed by [#7448](https://github.com/mapbox/mapbox-gl-js/pull/7448))
 - Fix depth buffer-related rendering issues on some Android devices. ([#7471](https://github.com/mapbox/mapbox-gl-js/pull/7471))
 - Fix positioning of compact attribution strings ([#7444](https://github.com/mapbox/mapbox-gl-js/pull/7444), [#7445](https://github.com/mapbox/mapbox-gl-js/pull/7445), and [#7391](https://github.com/mapbox/mapbox-gl-js/pull/7391))
 - Fix an issue with removing markers in mouse event callbacks ([#7442](https://github.com/mapbox/mapbox-gl-js/pull/7442)) (by [vbud](https://github.com/vbud))
@@ -2315,27 +3217,27 @@ October 10, 2018
 ### 🐛 Bug fixes
 
 - **Expressions**
-  - Fix expressions that use `log2` and `log10` in IE11 ([#7318](https://github.com/mapbox/mapbox-gl-js/issues/7318), fixed by [#7320](https://github.com/mapbox/mapbox-gl-js/pull/7320))
-  - Fix `let` expression stripping expected type during parsing ([#7300](https://github.com/mapbox/mapbox-gl-js/issues/7300), fixed by [#7301](https://github.com/mapbox/mapbox-gl-js/pull/7301))
-  - Fix superfluous wrapping of literals in `literal` expression ([#7336](https://github.com/mapbox/mapbox-gl-js/issues/7336), fixed by [#7337](https://github.com/mapbox/mapbox-gl-js/pull/7337))
-  - Allow calling `to-color` on values that are already of type `Color` ([#7260](https://github.com/mapbox/mapbox-gl-js/pull/7260))
-  - Fix `to-array` for empty arrays (([#7261](https://github.com/mapbox/mapbox-gl-js/pull/7261)))
-  - Fix identity functions for `text-field` when using formatted text ([#7351](https://github.com/mapbox/mapbox-gl-js/pull/7351))
-  - Fix coercion of `null` to `0` in `to-number` expression ([#7083](https://github.com/mapbox/mapbox-gl-js/issues/7083), fixed by [#7274](https://github.com/mapbox/mapbox-gl-js/pull/7274))
+    - Fix expressions that use `log2` and `log10` in IE11 ([#7318](https://github.com/mapbox/mapbox-gl-js/issues/7318), fixed by [#7320](https://github.com/mapbox/mapbox-gl-js/pull/7320))
+    - Fix `let` expression stripping expected type during parsing ([#7300](https://github.com/mapbox/mapbox-gl-js/issues/7300), fixed by [#7301](https://github.com/mapbox/mapbox-gl-js/pull/7301))
+    - Fix superfluous wrapping of literals in `literal` expression ([#7336](https://github.com/mapbox/mapbox-gl-js/issues/7336), fixed by [#7337](https://github.com/mapbox/mapbox-gl-js/pull/7337))
+    - Allow calling `to-color` on values that are already of type `Color` ([#7260](https://github.com/mapbox/mapbox-gl-js/pull/7260))
+    - Fix `to-array` for empty arrays ([#7261](https://github.com/mapbox/mapbox-gl-js/pull/7261))
+    - Fix identity functions for `text-field` when using formatted text ([#7351](https://github.com/mapbox/mapbox-gl-js/pull/7351))
+    - Fix coercion of `null` to `0` in `to-number` expression ([#7083](https://github.com/mapbox/mapbox-gl-js/issues/7083), fixed by [#7274](https://github.com/mapbox/mapbox-gl-js/pull/7274))
 - **Canvas source**
-  - Fix missing repeats of `CanvasSource` when it crosses the antimeridian ([#7273](https://github.com/mapbox/mapbox-gl-js/pull/7273))
-  - Fix `CanvasSource` not respecting alpha values set on `canvas` element ([#7302](https://github.com/mapbox/mapbox-gl-js/issues/7302), fixed by [#7309](https://github.com/mapbox/mapbox-gl-js/pull/7309))
+    - Fix missing repeats of `CanvasSource` when it crosses the antimeridian ([#7273](https://github.com/mapbox/mapbox-gl-js/pull/7273))
+    - Fix `CanvasSource` not respecting alpha values set on `canvas` element ([#7302](https://github.com/mapbox/mapbox-gl-js/issues/7302), fixed by [#7309](https://github.com/mapbox/mapbox-gl-js/pull/7309))
 - **Rendering**
-  - Fix rendering of fill extrusions with really high heights ([#7292](https://github.com/mapbox/mapbox-gl-js/pull/7292))
-  - Fix an error where the map state wouldn't return to `loaded` after certain runtime styling changes when there were errored tiles in the viewport ([#7355](https://github.com/mapbox/mapbox-gl-js/pull/7355))
-  - Fix errors when rendering symbol layers without symbols ([#7241](https://github.com/mapbox/mapbox-gl-js/issues/7241), fixed by [#7253](https://github.com/mapbox/mapbox-gl-js/pull/7253))
-  - Don't fade in symbols with `*-allow-overlap: true` when panning into the viewport ([#7172](https://github.com/mapbox/mapbox-gl-js/issues/7172), fixed by[#7244](https://github.com/mapbox/mapbox-gl-js/pull/7244))
+    - Fix rendering of fill extrusions with really high heights ([#7292](https://github.com/mapbox/mapbox-gl-js/pull/7292))
+    - Fix an error where the map state wouldn't return to `loaded` after certain runtime styling changes when there were errored tiles in the viewport ([#7355](https://github.com/mapbox/mapbox-gl-js/pull/7355))
+    - Fix errors when rendering symbol layers without symbols ([#7241](https://github.com/mapbox/mapbox-gl-js/issues/7241), fixed by [#7253](https://github.com/mapbox/mapbox-gl-js/pull/7253))
+    - Don't fade in symbols with `*-allow-overlap: true` when panning into the viewport ([#7172](https://github.com/mapbox/mapbox-gl-js/issues/7172), fixed by [#7244](https://github.com/mapbox/mapbox-gl-js/pull/7244))
 - **Library**
-  - Fix disambiguation for `mouseover` event ([#7295](https://github.com/mapbox/mapbox-gl-js/issues/7295), fixed by [#7299](https://github.com/mapbox/mapbox-gl-js/pull/7299))
-  - Fix silent failure of `getImage` if an SVG is requested ([#7312](https://github.com/mapbox/mapbox-gl-js/issues/7312), fixed by [#7313](https://github.com/mapbox/mapbox-gl-js/pull/7313))
-  - Fix empty control group box shadow ([#7303](https://github.com/mapbox/mapbox-gl-js/issues/7303), fixed by [#7304](https://github.com/mapbox/mapbox-gl-js/pull/7304)) (by [Duder-onomy](https://github.com/Duder-onomy))
-  - Fixed an issue where a wrong timestamp was sent for Mapbox turnstile events ([#7381](https://github.com/mapbox/mapbox-gl-js/pull/7381))
-  - Fixed a bug that lead to attribution not showing up correctly in Internet Explorer ([#3945](https://github.com/mapbox/mapbox-gl-js/issues/3945), fixed by [#7391](https://github.com/mapbox/mapbox-gl-js/pull/7391))
+    - Fix disambiguation for `mouseover` event ([#7295](https://github.com/mapbox/mapbox-gl-js/issues/7295), fixed by [#7299](https://github.com/mapbox/mapbox-gl-js/pull/7299))
+    - Fix silent failure of `getImage` if an SVG is requested ([#7312](https://github.com/mapbox/mapbox-gl-js/issues/7312), fixed by [#7313](https://github.com/mapbox/mapbox-gl-js/pull/7313))
+    - Fix empty control group box shadow ([#7303](https://github.com/mapbox/mapbox-gl-js/issues/7303), fixed by [#7304](https://github.com/mapbox/mapbox-gl-js/pull/7304)) (by [Duder-onomy](https://github.com/Duder-onomy))
+    - Fixed an issue where a wrong timestamp was sent for Mapbox turnstile events ([#7381](https://github.com/mapbox/mapbox-gl-js/pull/7381))
+    - Fixed a bug that led to attribution not showing up correctly in Internet Explorer ([#3945](https://github.com/mapbox/mapbox-gl-js/issues/3945), fixed by [#7391](https://github.com/mapbox/mapbox-gl-js/pull/7391))
 
 ## 0.49.0
 
@@ -2354,15 +3256,15 @@ September 6, 2018
 - Update the style-spec's old `gl-style-migrate` script to include conversion of legacy functions and filters to their expression equivalents ([#6927](https://github.com/mapbox/mapbox-gl-js/issues/6927), fixed by [#7095](https://github.com/mapbox/mapbox-gl-js/pull/7095))
 - Fix `icon-size` for small data-driven values ([#7125](https://github.com/mapbox/mapbox-gl-js/pull/7125))
 - Fix bug in the way AJAX requests load local files on iOS web view ([#6610](https://github.com/mapbox/mapbox-gl-js/pull/6610)) (by [oscarfonts](https://github.com/oscarfonts))
-- Fix bug in which canvas sources would not render in world wrapped tiles at the edge of the viewport ([#7271]https://github.com/mapbox/mapbox-gl-js/issues/7271), fixed by [#7273](https://github.com/mapbox/mapbox-gl-js/pull/7273))
+- Fix bug in which canvas sources would not render in world wrapped tiles at the edge of the viewport ([#7271](https://github.com/mapbox/mapbox-gl-js/issues/7271), fixed by [#7273](https://github.com/mapbox/mapbox-gl-js/pull/7273))
 
 ### ✨ Features and improvements
 
 - Performance updates:
-  - Improve time to first render by updating how feature ID maps are transferred to the main thread ([#7110](https://github.com/mapbox/mapbox-gl-js/issues/7110), fixed by [#7132](https://github.com/mapbox/mapbox-gl-js/pull/7132))
-  - Reduce size of JSON transmitted from worker thread to main thread ([#7124](https://github.com/mapbox/mapbox-gl-js/pull/7124))
-  - Improve image/glyph atlas packing algorithm ([#7171](https://github.com/mapbox/mapbox-gl-js/pull/7171))
-  - Use murmur hash on symbol instance keys to reduce worker transfer costs ([#7127](https://github.com/mapbox/mapbox-gl-js/pull/7127))
+    - Improve time to first render by updating how feature ID maps are transferred to the main thread ([#7110](https://github.com/mapbox/mapbox-gl-js/issues/7110), fixed by [#7132](https://github.com/mapbox/mapbox-gl-js/pull/7132))
+    - Reduce size of JSON transmitted from worker thread to main thread ([#7124](https://github.com/mapbox/mapbox-gl-js/pull/7124))
+    - Improve image/glyph atlas packing algorithm ([#7171](https://github.com/mapbox/mapbox-gl-js/pull/7171))
+    - Use murmur hash on symbol instance keys to reduce worker transfer costs ([#7127](https://github.com/mapbox/mapbox-gl-js/pull/7127))
 - Add GL state management for uniforms ([#6018](https://github.com/mapbox/mapbox-gl-js/pull/6018))
 - Add `symbol-z-order` symbol layout property to style spec ([#7219](https://github.com/mapbox/mapbox-gl-js/pull/7219))
 - Implement data-driven styling support for `*-pattern properties` ([#6289](https://github.com/mapbox/mapbox-gl-js/pull/6289))
@@ -2385,26 +3287,26 @@ August 16, 2018
 - Require `feature.id` when using `Map#setFeatureState` ([#6974](https://github.com/mapbox/mapbox-gl-js/pull/6974))
 - Fix issue with removing the `GeolocateControl` when user location is being used ([#6977](https://github.com/mapbox/mapbox-gl-js/pull/6977)) (by [sergei-zelinsky](https://github.com/sergei-zelinsky))
 - Fix memory leak caused by a failure to remove all controls added to the map ([#7042](https://github.com/mapbox/mapbox-gl-js/pull/7042))
-- Fix bug where the build would fail when using mapbox-gl webpack 2 and UglifyJSPlugin ([#4359](https://github.com/mapbox/mapbox-gl-js/issues/4359), fixed by [#6956](https://api.github.com/repos/mapbox/mapbox-gl-js/pulls/6956))
-- Fix bug where fitBounds called with coordinates outside the bounds of Web Mercator resulted in uncaught error ([#6906](https://github.com/mapbox/mapbox-gl-js/issues/6906), fixed by [#6918](https://api.github.com/repos/mapbox/mapbox-gl-js/pulls/6918))
+- Fix bug where the build would fail when using mapbox-gl webpack 2 and UglifyJSPlugin ([#4359](https://github.com/mapbox/mapbox-gl-js/issues/4359), fixed by [#6956](https://github.com/mapbox/mapbox-gl-js/pull/6956))
+- Fix bug where fitBounds called with coordinates outside the bounds of Web Mercator resulted in uncaught error ([#6906](https://github.com/mapbox/mapbox-gl-js/issues/6906), fixed by [#6918](https://github.com/mapbox/mapbox-gl-js/pull/6918))
 - Fix bug wherein `Map#querySourceFeatures` was returning bad results on zooms > maxZoom ([#7061](https://github.com/mapbox/mapbox-gl-js/pull/7061))
-- Relax typing for equality and order expressions ([#6459](https://github.com/mapbox/mapbox-gl-js/issues/6459), fixed by [#6961](https://api.github.com/repos/mapbox/mapbox-gl-js/pulls/6961))
+- Relax typing for equality and order expressions ([#6459](https://github.com/mapbox/mapbox-gl-js/issues/6459), fixed by [#6961](https://github.com/mapbox/mapbox-gl-js/pull/6961))
 - Fix bug where `queryPadding` for all layers in a source was set by the first layer, causing incorrect querying on other layers and, in some cases, incorrect firing of events associated with individual layers ([#6909](https://github.com/mapbox/mapbox-gl-js/pull/6909))
 
 ### ✨ Features and improvements
 
 - Performance Improvements:
-  - Stop unnecessary serialization of symbol source features. ([#7013](https://github.com/mapbox/mapbox-gl-js/pull/7013))
-  - Optimize calculation for getting visible tile coordinates ([#6998](https://github.com/mapbox/mapbox-gl-js/pull/6998))
-  - Improve performance of creating `{Glyph/Image}Atlas`es ([#7091](https://github.com/mapbox/mapbox-gl-js/pull/7091))
-  - Optimize and simplify tile retention logic ([#6995](https://github.com/mapbox/mapbox-gl-js/pull/6995))
+    - Stop unnecessary serialization of symbol source features. ([#7013](https://github.com/mapbox/mapbox-gl-js/pull/7013))
+    - Optimize calculation for getting visible tile coordinates ([#6998](https://github.com/mapbox/mapbox-gl-js/pull/6998))
+    - Improve performance of creating `{Glyph/Image}Atlas`es ([#7091](https://github.com/mapbox/mapbox-gl-js/pull/7091))
+    - Optimize and simplify tile retention logic ([#6995](https://github.com/mapbox/mapbox-gl-js/pull/6995))
 - Add a user turnstile event for users accessing Mapbox APIs ([#6980](https://github.com/mapbox/mapbox-gl-js/pull/6980))
-- Add support for autogenerating feature ids for GeoJSON sources so they can be used more easily with the `Map#setFeatureState` API ([#7043](https://www.github.com/mapbox/mapbox-gl-js/pull/7043))) ([#7091](https://github.com/mapbox/mapbox-gl-js/pull/7091))
+- Add support for autogenerating feature ids for GeoJSON sources so they can be used more easily with the `Map#setFeatureState` API ([#7043](https://www.github.com/mapbox/mapbox-gl-js/pull/7043)) ([#7091](https://github.com/mapbox/mapbox-gl-js/pull/7091))
 - Add ability to style symbol layers labels with multiple fonts and text sizes via `"format"` expression ([#6994](https://www.github.com/mapbox/mapbox-gl-js/pull/6994))
 - Add customAttribution option to AttributionControl ([#7033](https://github.com/mapbox/mapbox-gl-js/pull/7033)) (by [mklopets](https://github.com/mklopets))
-- Publish Flow type definitions alongside compiled bundle ([#7079](https://api.github.com/repos/mapbox/mapbox-gl-js/pulls/7079))
+- Publish Flow type definitions alongside compiled bundle ([#7079](https://github.com/mapbox/mapbox-gl-js/pull/7079))
 - Introduce symbol cross fading when crossing integer zoom levels to prevent labels from disappearing before newly loaded tiles' labels can be rendered ([#6951](https://github.com/mapbox/mapbox-gl-js/pull/6951))
-- Improvements in label collision detection ([#6925](https://api.github.com/repos/mapbox/mapbox-gl-js/pulls/6925)))
+- Improvements in label collision detection ([#6925](https://github.com/mapbox/mapbox-gl-js/pull/6925))
 
 ## 0.47.0
 
@@ -2422,8 +3324,8 @@ August 16, 2018
 
 - Use updateData instead of re-creating buffers for repopulated paint arrays ([#6853](https://github.com/mapbox/mapbox-gl-js/pull/6853))
 - Fix ScrollZoom handler setting tr.zoom = NaN ([#6924](https://github.com/mapbox/mapbox-gl-js/pull/6924))
-  - Failed to invert matrix error ([#6486](https://github.com/mapbox/mapbox-gl-js/issues/6486), fixed by [#6924](https://github.com/mapbox/mapbox-gl-js/pull/6924))
-  - Fixing matrix errors ([#6782](https://github.com/mapbox/mapbox-gl-js/issues/6782), fixed by [#6924](https://github.com/mapbox/mapbox-gl-js/pull/6924))
+    - Failed to invert matrix error ([#6486](https://github.com/mapbox/mapbox-gl-js/issues/6486), fixed by [#6924](https://github.com/mapbox/mapbox-gl-js/pull/6924))
+    - Fixing matrix errors ([#6782](https://github.com/mapbox/mapbox-gl-js/issues/6782), fixed by [#6924](https://github.com/mapbox/mapbox-gl-js/pull/6924))
 - Fix heatmap tile clipping when layers are ordered above it ([#6806](https://github.com/mapbox/mapbox-gl-js/issues/6806), fixed by [#6807](https://github.com/mapbox/mapbox-gl-js/pull/6807))
 - Fix video source in safari (macOS and iOS) ([#6443](https://github.com/mapbox/mapbox-gl-js/issues/6443), fixed by [#6811](https://github.com/mapbox/mapbox-gl-js/pull/6811))
 - Do not reload errored tiles ([#6813](https://github.com/mapbox/mapbox-gl-js/pull/6813))
@@ -2438,7 +3340,7 @@ August 16, 2018
 
 ### ⚠️ Breaking changes
 
-- Align implicit type casting behavior of `match` expressions with with `case/==` ([#6684](https://github.com/mapbox/mapbox-gl-js/pull/6684))
+- Align implicit type casting behavior of `match` expressions with `case/==` ([#6684](https://github.com/mapbox/mapbox-gl-js/pull/6684))
 
 ### ✨ Features and improvements
 
@@ -2461,11 +3363,11 @@ August 16, 2018
 - Add rel="noopener" to Mapbox attribution link. ([#6729](https://github.com/mapbox/mapbox-gl-js/pull/6729)) (by [gorbypark](https://github.com/gorbypark))
 - Update to deep equality check in example code ([#6599](https://github.com/mapbox/mapbox-gl-js/pull/6599)) (by [jonsadka](https://github.com/jonsadka))
 - Upgrades!
-  - Upgrade ESM dependency to ^3.0.39 ([#6750](https://github.com/mapbox/mapbox-gl-js/pull/6750))
-  - Ditch gl-matrix fork in favor of the original package ([#6751](https://github.com/mapbox/mapbox-gl-js/pull/6751))
-  - Update to latest sinon ([#6771](https://github.com/mapbox/mapbox-gl-js/pull/6771))
-  - Upgrade to Flow 0.69 ([#6594](https://github.com/mapbox/mapbox-gl-js/pull/6594))
-  - Update to mapbox-gl-supported 1.4.0 ([#6773](https://github.com/mapbox/mapbox-gl-js/pull/6773))
+    - Upgrade ESM dependency to ^3.0.39 ([#6750](https://github.com/mapbox/mapbox-gl-js/pull/6750))
+    - Ditch gl-matrix fork in favor of the original package ([#6751](https://github.com/mapbox/mapbox-gl-js/pull/6751))
+    - Update to latest sinon ([#6771](https://github.com/mapbox/mapbox-gl-js/pull/6771))
+    - Upgrade to Flow 0.69 ([#6594](https://github.com/mapbox/mapbox-gl-js/pull/6594))
+    - Update to mapbox-gl-supported 1.4.0 ([#6773](https://github.com/mapbox/mapbox-gl-js/pull/6773))
 
 ### 🐛 Bug fixes
 
@@ -2478,7 +3380,7 @@ August 16, 2018
 - Rotate and pitch with navigationControl broke in v0.45 ([#6650](https://github.com/mapbox/mapbox-gl-js/issues/6650))
 - Zero-width lines remained visible ([#6769](https://github.com/mapbox/mapbox-gl-js/pull/6769))
 - Heatmaps inappropriately clipped at tile boundaries ([#6806](https://github.com/mapbox/mapbox-gl-js/issues/6806))
-- Use named exports for style-spec entrypoint module ([#6601](https://github.com/mapbox/mapbox-gl-js/issues/6601)
+- Use named exports for style-spec entrypoint module ([#6601](https://github.com/mapbox/mapbox-gl-js/issues/6601))
 - Don't fire click event if default is prevented on mousedown for a drag event ([#6697](https://github.com/mapbox/mapbox-gl-js/pull/6697), fixes [#6642](https://github.com/mapbox/mapbox-gl-js/issues/6642))
 - Double clicking to zoom in breaks map dragging/panning in Edge ([#6740](https://github.com/mapbox/mapbox-gl-js/issues/6740)) (by [GUI](https://github.com/GUI))
 - \*-transition properties cannot be set with setPaintProperty() ([#6706](https://github.com/mapbox/mapbox-gl-js/issues/6706))
@@ -2500,22 +3402,22 @@ August 16, 2018
 - :rainbow: Add `line-gradient` property [#6303](https://github.com/mapbox/mapbox-gl-js/pull/6303)
 - Add `abs`, `round`, `floor`, and `ceil` expression operators [#6496](https://github.com/mapbox/mapbox-gl-js/pull/6496)
 - Add `collator` expression for controlling case and diacritic sensitivity in string comparisons [#6270](https://github.com/mapbox/mapbox-gl-js/pull/6270)
-  - Rename `caseSensitive` and `diacriticSensitive` expressions to `case-sensitive` and `diacritic-sensitive` for consistency [#6598](https://github.com/mapbox/mapbox-gl-js/pull/6598)
-  - Prevent `collator` expressions for evaluating as constant to account for potential environment-specific differences in expression evaluation [#6596](https://github.com/mapbox/mapbox-gl-js/pull/6596)
-- Add CSS linting to test suite (by [@jasonbarry](https://github.com/jasonbarry))) [#6071](https://github.com/mapbox/mapbox-gl-js/pull/6071)
+    - Rename `caseSensitive` and `diacriticSensitive` expressions to `case-sensitive` and `diacritic-sensitive` for consistency [#6598](https://github.com/mapbox/mapbox-gl-js/pull/6598)
+    - Prevent `collator` expressions for evaluating as constant to account for potential environment-specific differences in expression evaluation [#6596](https://github.com/mapbox/mapbox-gl-js/pull/6596)
+- Add CSS linting to test suite (by [@jasonbarry](https://github.com/jasonbarry)) [#6071](https://github.com/mapbox/mapbox-gl-js/pull/6071)
 - Add support for configurable maxzoom in `raster-dem` tilesets [#6103](https://github.com/mapbox/mapbox-gl-js/pull/6103)
 - Add `Map#isZooming` and `Map#isRotating` methods [#6128](https://github.com/mapbox/mapbox-gl-js/pull/6128), [#6183](https://github.com/mapbox/mapbox-gl-js/pull/6183)
 - Add support for Mapzen Terrarium tiles in `raster-dem` sources [#6110](https://github.com/mapbox/mapbox-gl-js/pull/6110)
 - Add `preventDefault` method on `mousedown`, `touchstart`, and `dblclick` events [#6218](https://github.com/mapbox/mapbox-gl-js/pull/6218)
-- Add `originalEvent` property on `zoomend` and `moveend` for user-initiated scroll events (by [@stepankuzmin](https://github.com/stepankuzmin))) [#6175](https://github.com/mapbox/mapbox-gl-js/pull/6175)
+- Add `originalEvent` property on `zoomend` and `moveend` for user-initiated scroll events (by [@stepankuzmin](https://github.com/stepankuzmin)) [#6175](https://github.com/mapbox/mapbox-gl-js/pull/6175)
 - Accept arguments of type `value` in [`"length"` expressions](https://www.mapbox.com/mapbox-gl-js/style-spec/#expressions-length) [#6244](https://github.com/mapbox/mapbox-gl-js/pull/6244)
-- Introduce `MapWheelEvent`[#6237](https://github.com/mapbox/mapbox-gl-js/pull/6237)
-- Add setter for `ScaleControl` units (by [@ryanhamley](https://github.com/ryanhamley))) [#6138](https://github.com/mapbox/mapbox-gl-js/pull/6138), [#6274](https://github.com/mapbox/mapbox-gl-js/pull/6274)
+- Introduce `MapWheelEvent` [#6237](https://github.com/mapbox/mapbox-gl-js/pull/6237)
+- Add setter for `ScaleControl` units (by [@ryanhamley](https://github.com/ryanhamley)) [#6138](https://github.com/mapbox/mapbox-gl-js/pull/6138), [#6274](https://github.com/mapbox/mapbox-gl-js/pull/6274)
 - Add `open` event for `Popup` [#6311](https://github.com/mapbox/mapbox-gl-js/pull/6311)
 - Explicit `"object"` type assertions are no longer required when using expressions [#6235](https://github.com/mapbox/mapbox-gl-js/pull/6235)
 - Add `anchor` option to `Marker` [#6350](https://github.com/mapbox/mapbox-gl-js/pull/6350)
 - `HTMLElement` is now passed to `Marker` as part of the `options` object, but the old function signature is still supported for backwards compatibility [#6356](https://github.com/mapbox/mapbox-gl-js/pull/6356)
-- Add support for custom colors when using the default `Marker` SVG element (by [@andrewharvey](https://github.com/andrewharvey))) [#6416](https://github.com/mapbox/mapbox-gl-js/pull/6416)
+- Add support for custom colors when using the default `Marker` SVG element (by [@andrewharvey](https://github.com/andrewharvey)) [#6416](https://github.com/mapbox/mapbox-gl-js/pull/6416)
 - Allow `CanvasSource` initialization from `HTMLElement` [#6424](https://github.com/mapbox/mapbox-gl-js/pull/6424)
 - Add `is-supported-script` expression [#6260](https://github.com/mapbox/mapbox-gl-js/pull/6260)
 
@@ -2525,10 +3427,10 @@ August 16, 2018
 - Fix label collision circle debug drawing on overzoomed tiles [#6073](https://github.com/mapbox/mapbox-gl-js/pull/6073)
 - Improve error reporting for some failed requests [#6126](https://github.com/mapbox/mapbox-gl-js/pull/6126), [#6032](https://github.com/mapbox/mapbox-gl-js/pull/6032)
 - Fix several `Map#queryRenderedFeatures` bugs:
-  - account for `{text, icon}-offset` when querying[#6135](https://github.com/mapbox/mapbox-gl-js/pull/6135)
-  - correctly query features that extend across tile boundaries [#5756](https://github.com/mapbox/mapbox-gl-js/pull/6283)
-  - fix querying of `circle` layer features with `-pitch-scaling: 'viewport'` or `-pitch-alignment: 'map'` [#6036](https://github.com/mapbox/mapbox-gl-js/pull/6036)
-  - eliminate flicker effects when using query results to set a hover effect by switching from tile-based to viewport-based symbol querying [#6497](https://github.com/mapbox/mapbox-gl-js/pull/6497)
+    - account for `{text, icon}-offset` when querying [#6135](https://github.com/mapbox/mapbox-gl-js/pull/6135)
+    - correctly query features that extend across tile boundaries [#5756](https://github.com/mapbox/mapbox-gl-js/issues/5756)
+    - fix querying of `circle` layer features with `-pitch-scaling: 'viewport'` or `-pitch-alignment: 'map'` [#6036](https://github.com/mapbox/mapbox-gl-js/pull/6036)
+    - eliminate flicker effects when using query results to set a hover effect by switching from tile-based to viewport-based symbol querying [#6497](https://github.com/mapbox/mapbox-gl-js/pull/6497)
 - Preserve browser history state when updating the `Map` hash [#6140](https://github.com/mapbox/mapbox-gl-js/pull/6140)
 - Fix undefined behavior when `Map#addLayer` is invoked with an `id` of a preexisting layer [#6147](https://github.com/mapbox/mapbox-gl-js/pull/6147)
 - Fix bug where `icon-image` would not be rendered if `text-field` is an empty string [#6164](https://github.com/mapbox/mapbox-gl-js/pull/6164)
@@ -2536,32 +3438,32 @@ August 16, 2018
 - Always hide duplicate labels [#6166](https://github.com/mapbox/mapbox-gl-js/pull/6166)
 - Fix `DragHandler` bugs where a left-button mouse click would end a right-button drag rotate and a drag gesture would not end if the control key is down on `mouseup` [#6193](https://github.com/mapbox/mapbox-gl-js/pull/6193)
 - Add support for calling `{DragPanHandler, DragRotateHandler}#disable` while a gesture is in progress [#6232](https://github.com/mapbox/mapbox-gl-js/pull/6232)
-- Fix `GeolocateControl` user location dot sizing when `Map`'s `<div>` inherits `box-sizing: border-box;` (by [@andrewharvey](https://github.com/andrewharvey))) [#6227](https://github.com/mapbox/mapbox-gl-js/pull/6232)
-- Fix bug causing an off-by-one error in `array` expression error messages (by [@drewbo](https://github.com/drewbo))) [#6269](https://github.com/mapbox/mapbox-gl-js/pull/6269)
+- Fix `GeolocateControl` user location dot sizing when `Map`'s `<div>` inherits `box-sizing: border-box;` (by [@andrewharvey](https://github.com/andrewharvey)) [#6227](https://github.com/mapbox/mapbox-gl-js/pull/6227)
+- Fix bug causing an off-by-one error in `array` expression error messages (by [@drewbo](https://github.com/drewbo)) [#6269](https://github.com/mapbox/mapbox-gl-js/pull/6269)
 - Improve error message when an invalid access token triggers a 401 error [#6283](https://github.com/mapbox/mapbox-gl-js/pull/6283)
 - Fix bug where lines with `line-width` larger than the sprite height of the `line-pattern` property would render other sprite images [#6246](https://github.com/mapbox/mapbox-gl-js/pull/6246)
 - Fix broken touch events for `DragPanHandler` on mobile using Edge (note that zoom/rotate/pitch handlers still do not support Edge touch events [#1928](https://github.com/mapbox/mapbox-gl-js/pull/1928)) [#6325](https://github.com/mapbox/mapbox-gl-js/pull/6325)
 - Fix race condition in `VectorTileWorkerSource#reloadTile` causing a rendering timeout [#6308](https://github.com/mapbox/mapbox-gl-js/issues/6308)
-- Fix bug causing redundant `gl.stencilFunc` calls due to incorrect state checking (by [@yangdonglai](https://github.com/yangdonglai))) [#6330](https://github.com/mapbox/mapbox-gl-js/pull/6330)
+- Fix bug causing redundant `gl.stencilFunc` calls due to incorrect state checking (by [@yangdonglai](https://github.com/yangdonglai)) [#6330](https://github.com/mapbox/mapbox-gl-js/pull/6330)
 - Fix bug where `mousedown` or `touchstart` would cancel camera animations in non-interactive maps [#6338](https://github.com/mapbox/mapbox-gl-js/pull/6338)
 - Fix bug causing a full-screen flicker when the map is pitched and a symbol layer uses non-zero `text-translate` [#6365](https://github.com/mapbox/mapbox-gl-js/issues/6365)
 - Fix bug in `to-rgba` expression causing division by zero [#6388](https://github.com/mapbox/mapbox-gl-js/pull/6388)
 - Fix bug in cross-fading for `*-pattern` properties with non-integer zoom stops [#6430](https://github.com/mapbox/mapbox-gl-js/pull/6430)
-- Fix bug where calling `Map#remove` on a map with constructor option `hash: true` throws an error (by [@allthesignals](https://github.com/allthesignals))) [#6490](https://github.com/mapbox/mapbox-gl-js/pull/6497)
+- Fix bug where calling `Map#remove` on a map with constructor option `hash: true` throws an error (by [@allthesignals](https://github.com/allthesignals)) [#6490](https://github.com/mapbox/mapbox-gl-js/pull/6490)
 - Fix bug causing flickering when panning across the anti-meridian [#6438](https://github.com/mapbox/mapbox-gl-js/pull/6438)
 - Fix error when using tiles of non-power-of-two size [#6444](https://github.com/mapbox/mapbox-gl-js/pull/6444)
 - Fix bug causing `Map#moveLayer(layerId, beforeId)` to remove the layer when `layerId === beforeId` [#6542](https://github.com/mapbox/mapbox-gl-js/pull/6542)
 
-* Fix Rollup build for style-spec module [#6575](https://github.com/mapbox/mapbox-gl-js/pull/6575)
-* Fix bug causing `Map#querySourceFeatures` to throw an `Uncaught TypeError`(https://github.com/mapbox/mapbox-gl-js/pull/6555)
-* Fix issue where label collision detection was inaccurate for some symbol layers that shared layout properties with another layer [#6558](https://github.com/mapbox/mapbox-gl-js/pull/6558)
-* Restore `target` property for `mouse{enter,over,leave,out}` events [#6623](https://github.com/mapbox/mapbox-gl-js/pull/6623)
+- Fix Rollup build for style-spec module [#6575](https://github.com/mapbox/mapbox-gl-js/pull/6575)
+- Fix bug causing `Map#querySourceFeatures` to throw an `Uncaught TypeError` [#6555](https://github.com/mapbox/mapbox-gl-js/pull/6555)
+- Fix issue where label collision detection was inaccurate for some symbol layers that shared layout properties with another layer [#6558](https://github.com/mapbox/mapbox-gl-js/pull/6558)
+- Restore `target` property for `mouse{enter,over,leave,out}` events [#6623](https://github.com/mapbox/mapbox-gl-js/pull/6623)
 
 ## 0.44.2
 
 ### 🐛 Bug fixes
 
-- Workaround a breaking change in Safari causing page to scroll/zoom in response to user actions intended to pan/zoom the map [#6095](https://github.com/mapbox/mapbox-gl-js/issues/6095). (N.B., not to be confused with the workaround from April 2017 dealing with the same breaking change in Chrome [#4259](https://github.com/mapbox/mapbox-gl-js/issues/6095). See also https://github.com/WICG/interventions/issues/18, https://bugs.webkit.org/show_bug.cgi?id=182521, https://bugs.chromium.org/p/chromium/issues/detail?id=639227 .)
+- Workaround a breaking change in Safari causing page to scroll/zoom in response to user actions intended to pan/zoom the map [#6095](https://github.com/mapbox/mapbox-gl-js/issues/6095). (N.B., not to be confused with the workaround from April 2017 dealing with the same breaking change in Chrome [#6095](https://github.com/mapbox/mapbox-gl-js/issues/6095). See also https://github.com/WICG/interventions/issues/18, https://bugs.webkit.org/show_bug.cgi?id=182521, https://bugs.chromium.org/p/chromium/issues/detail?id=639227 .)
 
 ## 0.44.1
 
@@ -2578,9 +3480,9 @@ August 16, 2018
 - The CSP policy of a page using mapbox-gl-js no longer needs to include `script-src 'unsafe-eval'` [#559](https://github.com/mapbox/mapbox-gl-js/issues/559)
 - Add `LngLatBounds#isEmpty()` method [#5917](https://github.com/mapbox/mapbox-gl-js/pull/5917)
 - Updated to flow 0.62.0 [#5923](https://github.com/mapbox/mapbox-gl-js/issues/5923)
-- Make compass and zoom controls optional ([#5348](https://github.com/mapbox/mapbox-gl-js/pull/5348)) (by [@matijs](https://github.com/matijs)))
-- Add `collectResourceTiming` option to the enable collection of [Resource Timing](https://developer.mozilla.org/en-US/docs/Web/API/Resource_Timing_API/Using_the_Resource_Timing_API) data for requests that are made from Web Workers. ([#5948](https://github.com/mapbox/mapbox-gl-js/issues/5948))
-- Improve user location dot appearance across browsers ([#5498](https://github.com/mapbox/mapbox-gl-js/pull/5498)) (by [@jasonbarry](https://github.com/jasonbarry)))
+- Make compass and zoom controls optional ([#5348](https://github.com/mapbox/mapbox-gl-js/pull/5348)) (by [@matijs](https://github.com/matijs))
+- Add `collectResourceTiming` option to enable collection of [Resource Timing](https://developer.mozilla.org/en-US/docs/Web/API/Resource_Timing_API/Using_the_Resource_Timing_API) data for requests that are made from Web Workers. ([#5948](https://github.com/mapbox/mapbox-gl-js/issues/5948))
+- Improve user location dot appearance across browsers ([#5498](https://github.com/mapbox/mapbox-gl-js/pull/5498)) (by [@jasonbarry](https://github.com/jasonbarry))
 
 ### 🐛 Bug fixes
 
@@ -2593,11 +3495,11 @@ August 16, 2018
 - Fix bug wherein `GeoJSONSource#setData()` caused labels to fade out and back in ([#6002](https://github.com/mapbox/mapbox-gl-js/issues/6002))
 - Fix bug that could cause incorrect collisions for labels placed very near to each other at low zoom levels ([#5993](https://github.com/mapbox/mapbox-gl-js/issues/5993))
 - Fix bug causing `move` events to be fired out of sync with actual map movements ([#6005](https://github.com/mapbox/mapbox-gl-js/pull/6005))
-- Fix bug wherein `Map` did not fire `mouseover` events ([#6000](https://github.com/mapbox/mapbox-gl-js/pull/6000)] (by [@jay-manday](https://github.com/jay-manday)))
+- Fix bug wherein `Map` did not fire `mouseover` events ([#6000](https://github.com/mapbox/mapbox-gl-js/pull/6000)) (by [@jay-manday](https://github.com/jay-manday))
 - Fix bug causing blurry rendering of raster tiles ([#4552](https://github.com/mapbox/mapbox-gl-js/issues/4552))
 - Fix potential memory leak caused by removing layers ([#5995](https://github.com/mapbox/mapbox-gl-js/issues/5995))
 - Fix bug causing attribution icon to appear incorrectly in compact maps not using Mapbox data ([#6042](https://github.com/mapbox/mapbox-gl-js/pull/6042))
-- Fix positioning of default marker element ([#6012](https://github.com/mapbox/mapbox-gl-js/pull/6012)) (by [@andrewharvey](https://github.com/andrewharvey)))
+- Fix positioning of default marker element ([#6012](https://github.com/mapbox/mapbox-gl-js/pull/6012)) (by [@andrewharvey](https://github.com/andrewharvey))
 
 ## 0.43.0 (December 21, 2017)
 
@@ -2680,9 +3582,9 @@ August 16, 2018
 ### ✨ Features and improvements
 
 - Improve label collision detection [#5150](https://github.com/mapbox/mapbox-gl-js/pull/5150)
-  - Labels from different sources will now collide with each other
-  - Collisions caused by rotation and pitch are now smoothly transitioned with a fade
-  - Improved algorithm for fewer erroneous collisions, denser label placement, and greater label stability during rotation
+    - Labels from different sources will now collide with each other
+    - Collisions caused by rotation and pitch are now smoothly transitioned with a fade
+    - Improved algorithm for fewer erroneous collisions, denser label placement, and greater label stability during rotation
 - Add `sqrt` expression [#5493](https://github.com/mapbox/mapbox-gl-js/pull/5493)
 
 ### 🐛 Bug fixes and error reporting improvements
@@ -2715,10 +3617,10 @@ August 16, 2018
 ### :bug: Bug fixes
 
 - Clip raster tiles to avoid tile overlap [#5105](https://github.com/mapbox/mapbox-gl-js/pull/5105)
-- Guard for offset edgecase in flyTo [#5331](https://github.com/mapbox/mapbox-gl-js/pull/5331)
+- Guard for offset edge case in flyTo [#5331](https://github.com/mapbox/mapbox-gl-js/pull/5331)
 - Ensure the map is updated after the sprite loads [#5367](https://github.com/mapbox/mapbox-gl-js/pull/5367)
 - Limit animation duration on flyTo with maxDuration option [#5349](https://github.com/mapbox/mapbox-gl-js/pull/5349)
-- Make double-tapping on make zoom in by a factor of 2 on iOS [#5274](https://github.com/mapbox/mapbox-gl-js/pull/5274)
+- Make double-tapping on map zoom in by a factor of 2 on iOS [#5274](https://github.com/mapbox/mapbox-gl-js/pull/5274)
 - Fix rendering error with translucent raster tiles [#5380](https://github.com/mapbox/mapbox-gl-js/pull/5380)
 - Error if invalid 'before' argument is passed to Map#addLayer [#5401](https://github.com/mapbox/mapbox-gl-js/pull/5401)
 - Revert CanvasSource intermediary image buffer fix [#5449](https://github.com/mapbox/mapbox-gl-js/pull/5449)
@@ -2731,36 +3633,36 @@ August 16, 2018
   ![heatmap screenshot](https://cdn-images-1.medium.com/max/1600/1*Dme5MAgdA3pYdTRHUQzvLw.png)
 - The value of a style property or filter can now be an [expression](https://www.mapbox.com/mapbox-gl-js/style-spec/#expressions). Expressions are a way of doing data-driven and zoom-driven styling that provides more flexibility and control, and unifies property and filter syntax.
 
-  Previously, data-driven and zoom-driven styling relied on stop functions: you specify a feature property and a set of input-output pairs that essentially define a “scale” for how the style should be calculated based on the feature property. For example, the following would set circle colors on a green-to-red scale based on the value of `feature.properties.population`:
+    Previously, data-driven and zoom-driven styling relied on stop functions: you specify a feature property and a set of input-output pairs that essentially define a “scale” for how the style should be calculated based on the feature property. For example, the following would set circle colors on a green-to-red scale based on the value of `feature.properties.population`:
 
-  ```
-  "circle-color": {
-    "property": "population",
-    "stops": [
-      [0, "green"],
-      [1000000, "red"]
-    ]
-  }
-  ```
+    ```
+    "circle-color": {
+      "property": "population",
+      "stops": [
+        [0, "green"],
+        [1000000, "red"]
+      ]
+    }
+    ```
 
-  This approach is powerful, but we’ve seen a number of use cases that stop functions don't satisfy. Expressions provide the flexibility to address use cases like these:
+    This approach is powerful, but we’ve seen a number of use cases that stop functions don't satisfy. Expressions provide the flexibility to address use cases like these:
 
-  **Multiple feature properties**
-  Using more than one feature property to calculate a given style property. E.g., styling land polygon colors based on both `feature.properties.land_use_category` and `feature.properties.elevation`.
+    **Multiple feature properties**
+    Using more than one feature property to calculate a given style property. E.g., styling land polygon colors based on both `feature.properties.land_use_category` and `feature.properties.elevation`.
 
-  **Arithmetic**
-  For some use cases it’s necessary to do some arithmetic on the input data. One example is sizing circles to represent quantitative data. Since a circle’s visual size on the screen is really its area (and A=πr^2), the right way to scale `circle-radius` is `square_root(feature.properties.input_data_value)`. Another example is unit conversions: feature data may include properties that are in some particular unit. Displaying such data in units appropriate to, say, a user’s preference or location, requires being able to do simple arithmetic (multiplication, division) on whatever value is in the data.
+    **Arithmetic**
+    For some use cases it’s necessary to do some arithmetic on the input data. One example is sizing circles to represent quantitative data. Since a circle’s visual size on the screen is really its area (and A=πr^2), the right way to scale `circle-radius` is `square_root(feature.properties.input_data_value)`. Another example is unit conversions: feature data may include properties that are in some particular unit. Displaying such data in units appropriate to, say, a user’s preference or location, requires being able to do simple arithmetic (multiplication, division) on whatever value is in the data.
 
-  **Conditional logic**
-  This is a big one: basic if-then logic, for example to decide exactly what text to display for a label based on which properties are available in the feature or even the length of the name. A key example of this is properly supporting bilingual labels, where we have to decide whether to show local + English, local-only, or English-only, based on the data that’s available for each feature.
+    **Conditional logic**
+    This is a big one: basic if-then logic, for example to decide exactly what text to display for a label based on which properties are available in the feature or even the length of the name. A key example of this is properly supporting bilingual labels, where we have to decide whether to show local + English, local-only, or English-only, based on the data that’s available for each feature.
 
-  **String manipulation**
-  More dynamic control over label text with things like uppercase/lowercase/title case transforms, localized number formatting, etc. Without this functionality, crafting and iterating on label content entails a large data-prep burden.
+    **String manipulation**
+    More dynamic control over label text with things like uppercase/lowercase/title case transforms, localized number formatting, etc. Without this functionality, crafting and iterating on label content entails a large data-prep burden.
 
-  **Filters**
-  Style layer filters had similar limitations. Moreover, they use a different syntax, even though their job is very similar to that of data-driven styling functions: filters say, “here’s how to look at a feature and decide whether to draw it,” and data-driven style functions say, “here’s how to look at a feature and decide how to size/color/place it.” Expressions provide a unified syntax for defining parts of a style that need to be calculated dynamically from feature data.
+    **Filters**
+    Style layer filters had similar limitations. Moreover, they use a different syntax, even though their job is very similar to that of data-driven styling functions: filters say, “here’s how to look at a feature and decide whether to draw it,” and data-driven style functions say, “here’s how to look at a feature and decide how to size/color/place it.” Expressions provide a unified syntax for defining parts of a style that need to be calculated dynamically from feature data.
 
-  For information on the syntax and behavior of expressions, please see [the documentation](https://www.mapbox.com/mapbox-gl-js/style-spec/#expressions).
+    For information on the syntax and behavior of expressions, please see [the documentation](https://www.mapbox.com/mapbox-gl-js/style-spec/#expressions).
 
 ### :wrench: Development workflow improvements
 
@@ -2791,13 +3693,13 @@ August 16, 2018
 - Add an `icon-anchor` property to symbol layers [#5183](https://github.com/mapbox/mapbox-gl-js/pull/5183)
 - Add a per-map `transformRequest` option, allowing users to provide a callback that transforms resource request URLs [#5021](https://github.com/mapbox/mapbox-gl-js/pull/5021)
 - Add data-driven styling support for
-  - `text-max-width` [#5067](https://github.com/mapbox/mapbox-gl-js/pull/5067)
-  - `text-letter-spacing` [#5071](https://github.com/mapbox/mapbox-gl-js/pull/5071)
-  - `line-join` [#5020](https://github.com/mapbox/mapbox-gl-js/pull/5020)
+    - `text-max-width` [#5067](https://github.com/mapbox/mapbox-gl-js/pull/5067)
+    - `text-letter-spacing` [#5071](https://github.com/mapbox/mapbox-gl-js/pull/5071)
+    - `line-join` [#5020](https://github.com/mapbox/mapbox-gl-js/pull/5020)
 - Add support for SDF icons in `Map#addImage()` [#5181](https://github.com/mapbox/mapbox-gl-js/pull/5181)
-- Added nautical miles unit to ScaleControl [#5238](https://github.com/mapbox/mapbox-gl-js/pull/5238) (by [@fmairesse](https://github.com/fmairesse)))
-- Eliminate the map-wide limit on the number of glyphs and sprites that may be used in a style [#141](https://github.com/mapbox/mapbox-gl-js/issues/141). (Fixed by [#5190](https://github.com/mapbox/mapbox-gl-js/pull/5190), see also [mapbox-gl-native[#9213](https://github.com/mapbox/mapbox-gl-js/issues/9213)](https://github.com/mapbox/mapbox-gl-native/pull/9213)
-- Numerous performance optimizations (including [#5108](https://github.com/mapbox/mapbox-gl-js/pull/5108) h/t [@pirxpilot](https://github.com/pirxpilot)))
+- Added nautical miles unit to ScaleControl [#5238](https://github.com/mapbox/mapbox-gl-js/pull/5238) (by [@fmairesse](https://github.com/fmairesse))
+- Eliminate the map-wide limit on the number of glyphs and sprites that may be used in a style [#141](https://github.com/mapbox/mapbox-gl-js/issues/141). (Fixed by [#5190](https://github.com/mapbox/mapbox-gl-js/pull/5190), see also [mapbox-gl-native#9213](https://github.com/mapbox/mapbox-gl-native/pull/9213))
+- Numerous performance optimizations (including [#5108](https://github.com/mapbox/mapbox-gl-js/pull/5108) h/t [@pirxpilot](https://github.com/pirxpilot))
 
 ### :bug: Bug fixes
 
@@ -2807,17 +3709,17 @@ August 16, 2018
 - Fix fullscreen detection on Firefox [#5272](https://github.com/mapbox/mapbox-gl-js/pull/5272)
 - Fix z-fighting on overlapping fills within the same layer [#3320](https://github.com/mapbox/mapbox-gl-js/issues/3320)
 - Fix handling of fractional values for `layer.minzoom` [#2929](https://github.com/mapbox/mapbox-gl-js/issues/2929)
-- Clarify coordinate ordering in documentation for `center` option [#5042](https://github.com/mapbox/mapbox-gl-js/pull/5042) (by [@karthikb351](https://github.com/karthikb351)))
+- Clarify coordinate ordering in documentation for `center` option [#5042](https://github.com/mapbox/mapbox-gl-js/pull/5042) (by [@karthikb351](https://github.com/karthikb351))
 - Fix output of stop functions where two stops have the same input value [#5020](https://github.com/mapbox/mapbox-gl-js/pull/5020) (by [@edpop](https://github.com/edpop))
 - Fix bug wherein using `Map#addLayer()` with an inline source would mutate its input [#4040](https://github.com/mapbox/mapbox-gl-js/issues/4040)
-- Fix invalid css keyframes selector [#5075](https://github.com/mapbox/mapbox-gl-js/pull/5075) (by [@aar0nr](https://github.com/aar0nr)))
+- Fix invalid css keyframes selector [#5075](https://github.com/mapbox/mapbox-gl-js/pull/5075) (by [@aar0nr](https://github.com/aar0nr))
 - Fix GPU-specific bug wherein canvas sources caused an error [#4262](https://github.com/mapbox/mapbox-gl-js/issues/4262)
 - Fix a race condition in symbol layer handling that caused sporadic uncaught errors [#5185](https://github.com/mapbox/mapbox-gl-js/pull/5185)
 - Fix bug causing line labels to render incorrectly on overzoomed tiles [#5120](https://github.com/mapbox/mapbox-gl-js/pull/5120)
 - Fix bug wherein `NavigationControl` triggered mouse events unexpectedly [#5148](https://github.com/mapbox/mapbox-gl-js/issues/5148)
 - Fix bug wherein clicking on the `NavigationControl` compass caused an error in IE 11 [#4784](https://github.com/mapbox/mapbox-gl-js/issues/4784)
 - Remove dependency on GPL-3-licensed `fast-stable-stringify` module [#5152](https://github.com/mapbox/mapbox-gl-js/issues/5152)
-- Fix bug wherein layer-specific an event listener produced an error after its target layer was removed from the map [#5145](https://github.com/mapbox/mapbox-gl-js/issues/5145)
+- Fix bug wherein a layer-specific event listener produced an error after its target layer was removed from the map [#5145](https://github.com/mapbox/mapbox-gl-js/issues/5145)
 - Fix `Marker#togglePopup()` failing to return the marker instance [#5116](https://github.com/mapbox/mapbox-gl-js/issues/5116)
 - Fix bug wherein a marker's position failed to adapt to the marker element's size changing [#5133](https://github.com/mapbox/mapbox-gl-js/issues/5133)
 - Fix rendering bug affecting Broadcom GPUs [#5073](https://github.com/mapbox/mapbox-gl-js/pull/5073)
@@ -2839,9 +3741,9 @@ August 16, 2018
 ### :warning: Breaking changes
 
 - `GeolocateControl` breaking changes [#4479](https://github.com/mapbox/mapbox-gl-js/pull/4479)
-  - The option `watchPosition` has been replaced with `trackUserLocation`
-  - The camera operation has changed from `jumpTo` (not animated) to `fitBounds` (animated). An effect of this is the map pitch is no longer reset, although the bearing is still reset to 0.
-  - The accuracy of the geolocation provided by the device is used to set the view (previously it was fixed at zoom level 17). The `maxZoom` can be controlled via the new `fitBoundsOptions` option (defaults to 15).
+    - The option `watchPosition` has been replaced with `trackUserLocation`
+    - The camera operation has changed from `jumpTo` (not animated) to `fitBounds` (animated). An effect of this is the map pitch is no longer reset, although the bearing is still reset to 0.
+    - The accuracy of the geolocation provided by the device is used to set the view (previously it was fixed at zoom level 17). The `maxZoom` can be controlled via the new `fitBoundsOptions` option (defaults to 15).
 - Anchor `Marker`s at their center by default [#5019](https://github.com/mapbox/mapbox-gl-js/issues/5019) [@andrewharvey](https://github.com/andrewharvey)
 - Increase `significantRotateThreshold` for the `TouchZoomRotateHandler` [#4971](https://github.com/mapbox/mapbox-gl-js/pull/4971), [@dagjomar](https://github.com/dagjomar)
 
@@ -2852,11 +3754,11 @@ August 16, 2018
 - Improve line label legibility in pitched views [#4781](https://github.com/mapbox/mapbox-gl-js/pull/4781)
 - Improve line label legibility on curved lines [#4853](https://github.com/mapbox/mapbox-gl-js/pull/4853)
 - Add user location tracking capability to `GeolocateControl` [#4479](https://github.com/mapbox/mapbox-gl-js/pull/4479), [@andrewharvey](https://github.com/andrewharvey)
-  - New option `showUserLocation` to draw a "dot" as a `Marker` on the map at the user's location
-  - An active lock and background state are introduced with `trackUserLocation`. When in active lock the camera will update to follow the user location, however if the camera is changed by the API or UI then the control will enter the background state where it won't update the camera to follow the user location.
-  - New option `fitBoundsOptions` to control the camera operation
-  - New `trackuserlocationstart` and `trackuserlocationend` events
-  - New `LngLat.toBounds` method to extend a point location by a given radius to a `LngLatBounds` object
+    - New option `showUserLocation` to draw a "dot" as a `Marker` on the map at the user's location
+    - An active lock and background state are introduced with `trackUserLocation`. When in active lock the camera will update to follow the user location, however if the camera is changed by the API or UI then the control will enter the background state where it won't update the camera to follow the user location.
+    - New option `fitBoundsOptions` to control the camera operation
+    - New `trackuserlocationstart` and `trackuserlocationend` events
+    - New `LngLat.toBounds` method to extend a point location by a given radius to a `LngLatBounds` object
 - Include main CSS file in `package.json` [#4809](https://github.com/mapbox/mapbox-gl-js/pull/4809), [@tomscholz](https://github.com/tomscholz)
 - Add property function (data-driven styling) support for `line-width` [#4773](https://github.com/mapbox/mapbox-gl-js/pull/4773)
 - Add property function (data-driven styling) support for `text-anchor` [#4997](https://github.com/mapbox/mapbox-gl-js/pull/4997)
@@ -2874,12 +3776,12 @@ August 16, 2018
 - Fix yarn build on Windows machines [#4887](https://github.com/mapbox/mapbox-gl-js/pull/4887)
 - Prevent potential memory leaks by dispatching `loadData` to the same worker every time [#4877](https://github.com/mapbox/mapbox-gl-js/pull/4877)
 - Fix bug preventing the rtlTextPlugin from loading before the initial style `load` [#4870](https://github.com/mapbox/mapbox-gl-js/pull/4870)
-- Fix bug causing runtime-stying to not take effect in some situations [#4893](https://github.com/mapbox/mapbox-gl-js/pull/4893)
+- Fix bug causing runtime-styling to not take effect in some situations [#4893](https://github.com/mapbox/mapbox-gl-js/pull/4893)
 - Prevent requests of vertical glyphs for labels that can't be verticalized [#4720](https://github.com/mapbox/mapbox-gl-js/issues/4720)
 - Fix character detection for Zanabazar Square [#4940](https://github.com/mapbox/mapbox-gl-js/pull/4940)
 - Fix `LogoControl` logic to update correctly, and hide the `<div>` instead of removing it from the DOM when it is not needed [#4842](https://github.com/mapbox/mapbox-gl-js/pull/4842)
 - Fix `GeoJSONSource#serialize` to include all options
-- Fix error handling in `GlyphSource#getSimpleGlyphs`[#4992](https://github.com/mapbox/mapbox-gl-js/pull/4992)
+- Fix error handling in `GlyphSource#getSimpleGlyphs` [#4992](https://github.com/mapbox/mapbox-gl-js/pull/4992)
 - Fix bug causing `setStyle` to reload raster tiles [#4852](https://github.com/mapbox/mapbox-gl-js/pull/4852)
 - Fix bug causing symbol layers not to render on devices with non-integer device pixel ratios [#4989](https://github.com/mapbox/mapbox-gl-js/pull/4989)
 - Fix bug where `Map#queryRenderedFeatures` would error when returning no results [#4993](https://github.com/mapbox/mapbox-gl-js/pull/4993)
@@ -2904,7 +3806,7 @@ August 16, 2018
 
 - Skip rendering for patterned layers when pattern is missing [#4687](https://github.com/mapbox/mapbox-gl-js/pull/4687)
 - Fix bug with map failing to rerender after `webglcontextlost` event [#4725](https://github.com/mapbox/mapbox-gl-js/pull/4725) [@cdawi](https://github.com/cdawi)
-- Clamp zoom level in `flyTo` to within the map's specified min- and maxzoom to prevent undefined behavior [#4726](https://github.com/mapbox/mapbox-gl-js/pull/4726) [@](https://github.com/) IvanSanchez
+- Clamp zoom level in `flyTo` to within the map's specified min- and maxzoom to prevent undefined behavior [#4726](https://github.com/mapbox/mapbox-gl-js/pull/4726) [@IvanSanchez](https://github.com/IvanSanchez)
 - Fix wordmark rendering in IE [#4741](https://github.com/mapbox/mapbox-gl-js/pull/4741)
 - Fix slight pixelwise symbol rendering bugs caused by incorrect sprite calculations [#4737](https://github.com/mapbox/mapbox-gl-js/pull/4737)
 - Prevent exceptions thrown by certain `flyTo` calls [#4761](https://github.com/mapbox/mapbox-gl-js/pull/4761)
@@ -3000,7 +3902,7 @@ August 16, 2018
 - Suppress error messages in JS console due to missing tiles [#1800](https://github.com/mapbox/mapbox-gl-js/issues/1800)
 - Fix bug wherein `GeoJSONSource#setData()` could cause unnecessary DOM updates [#4447](https://github.com/mapbox/mapbox-gl-js/issues/4447)
 - Fix bug wherein `Map#flyTo` did not respect the `renderWorldCopies` setting [#4449](https://github.com/mapbox/mapbox-gl-js/issues/4449)
-- Fix regression in browserify support # 4453
+- Fix regression in browserify support [#4453](https://github.com/mapbox/mapbox-gl-js/issues/4453)
 - Fix bug causing poor touch event behavior on mobile devices [#4259](https://github.com/mapbox/mapbox-gl-js/issues/4259)
 - Fix bug wherein duplicate stops in property functions could cause an infinite loop [#4498](https://github.com/mapbox/mapbox-gl-js/issues/4498)
 - Respect image height/width in `addImage` api [#4531](https://github.com/mapbox/mapbox-gl-js/pull/4531)
@@ -3062,8 +3964,8 @@ August 16, 2018
 - Fix validation error on categorical zoom-and-property functions [#4220](https://github.com/mapbox/mapbox-gl-js/pull/4220)
 - Fix bug causing expired resources to be re-requested causing an infinite loop [#4255](https://github.com/mapbox/mapbox-gl-js/pull/4255)
 - Fix problem where `MapDataEvent#isSourceLoaded` always returned false [#4254](https://github.com/mapbox/mapbox-gl-js/pull/4254)
-- Resolve an issue where tiles in the source cache were prematurely deleted, resulting in tiles flickering when zooming in and out and [#4311](https://github.com/mapbox/mapbox-gl-js/pull/4311)
-- Make sure `MapEventData` is passed through on calls `Map#flyTo` [#4342](https://github.com/mapbox/mapbox-gl-js/pull/4342)
+- Resolve an issue where tiles in the source cache were prematurely deleted, resulting in tiles flickering when zooming in and out [#4311](https://github.com/mapbox/mapbox-gl-js/pull/4311)
+- Make sure `MapEventData` is passed through on calls to `Map#flyTo` [#4342](https://github.com/mapbox/mapbox-gl-js/pull/4342)
 - Fix incorrect returned values for `Map#isMoving` [#4350](https://github.com/mapbox/mapbox-gl-js/pull/4350)
 - Fix categorical functions not allowing boolean stop domain values [#4195](https://github.com/mapbox/mapbox-gl-js/pull/4195)
 - Fix piecewise-constant functions to allow non-integer zoom levels. [#4196](https://github.com/mapbox/mapbox-gl-js/pull/4196)
@@ -3105,7 +4007,7 @@ August 16, 2018
 - Fix bug causing raster tiles to flicker during zoom [#2467](https://github.com/mapbox/mapbox-gl-js/issues/2467)
 - Fix bug causing exception when unsetting and resetting fill-outline-color [#3657](https://github.com/mapbox/mapbox-gl-js/issues/3657)
 - Fix memory leak when removing raster sources [#3951](https://github.com/mapbox/mapbox-gl-js/issues/3951)
-- Fix bug causing exception when when zooming in / out on empty GeoJSON tile [#3985](https://github.com/mapbox/mapbox-gl-js/pull/3985)
+- Fix bug causing exception when zooming in / out on empty GeoJSON tile [#3985](https://github.com/mapbox/mapbox-gl-js/pull/3985)
 - Fix line join artifacts at very sharp angles [#4008](https://github.com/mapbox/mapbox-gl-js/pull/4008)
 
 ## 0.31.0 (Jan 10 2017)
@@ -3199,7 +4101,7 @@ August 16, 2018
 - Fix line rendering artifacts [#3627](https://github.com/mapbox/mapbox-gl-js/pull/3627)
 - Fix incorrect rendering of opaque fills on top of transparent fills [#2628](https://github.com/mapbox/mapbox-gl-js/pull/2628)
 - Prevent `AssertionErrors` from pitching raster layers by only calling `Worker#redoPlacement` on vector and GeoJSON sources [#3624](https://github.com/mapbox/mapbox-gl-js/pull/3624)
-- Restore IE11 compatability [#3635](https://github.com/mapbox/mapbox-gl-js/pull/3635)
+- Restore IE11 compatibility [#3635](https://github.com/mapbox/mapbox-gl-js/pull/3635)
 - Fix symbol placement for cached tiles [#3637](https://github.com/mapbox/mapbox-gl-js/pull/3637)
 
 ## 0.27.0 (November 11 2016)
@@ -3242,7 +4144,7 @@ August 16, 2018
 #### Misc
 
 - 🐞 Fix `npm install mapbox-gl` pulling in all `devDependencies`, leading to an extremely slow install. [#3377](https://github.com/mapbox/mapbox-gl-js/pull/3377)
-- Switch the codebase to ES6. [#c](https://github.com/mapbox/mapbox-gl-js/pull/3388) [#3408](https://github.com/mapbox/mapbox-gl-js/pull/3408) [#3415](https://github.com/mapbox/mapbox-gl-js/pull/3415) [#3421](https://github.com/mapbox/mapbox-gl-js/pull/3421)
+- Switch the codebase to ES6. [#3388](https://github.com/mapbox/mapbox-gl-js/pull/3388) [#3408](https://github.com/mapbox/mapbox-gl-js/pull/3408) [#3415](https://github.com/mapbox/mapbox-gl-js/pull/3415) [#3421](https://github.com/mapbox/mapbox-gl-js/pull/3421)
 - A lot of internal refactoring to make the codebase simpler and more maintainable.
 - Various documentation fixes. [#3440](https://github.com/mapbox/mapbox-gl-js/pull/3440)
 
@@ -3281,7 +4183,7 @@ August 16, 2018
 
 #### Breaking Changes
 
-- `Evented#off` now require two arguments; omitting the second argument in order to unbind all listeners for an event
+- `Evented#off` now requires two arguments; omitting the second argument in order to unbind all listeners for an event
   type is no longer supported, as it could cause unintended unbinding of internal listeners.
 
 #### New Features & Improvements
@@ -3376,7 +4278,7 @@ August 16, 2018
 - Add support for filtering features on GeoJSON / vector tile `$id` [#2888](https://github.com/mapbox/mapbox-gl-js/pull/2888)
 - Update geolocate icon [#2973](https://github.com/mapbox/mapbox-gl-js/pull/2973)
 - Add a `close` event to `Popup`s [#2953](https://github.com/mapbox/mapbox-gl-js/pull/2953)
-- Add a `offset` option to `Marker` [#2885](https://github.com/mapbox/mapbox-gl-js/pull/2885)
+- Add an `offset` option to `Marker` [#2885](https://github.com/mapbox/mapbox-gl-js/pull/2885)
 - Print `error` events without any listeners to the console [#2852](https://github.com/mapbox/mapbox-gl-js/pull/2852)
 - Refactored `Source` interface to prepare for custom source types [#2667](https://github.com/mapbox/mapbox-gl-js/pull/2667)
 
@@ -3389,7 +4291,7 @@ August 16, 2018
 - Fix webpack support [#2887](https://github.com/mapbox/mapbox-gl-js/pull/2887)
 - Prevent buttons in controls from acting like form submit buttons [#2935](https://github.com/mapbox/mapbox-gl-js/pull/2935)
 - Fix bug preventing map interactions near two controls in the same corner [#2932](https://github.com/mapbox/mapbox-gl-js/pull/2932)
-- Fix crash resulting for large style batch queue [#2926](https://github.com/mapbox/mapbox-gl-js/issues/2926)
+- Fix crash resulting from large style batch queue [#2926](https://github.com/mapbox/mapbox-gl-js/issues/2926)
 
 ## 0.21.0 (July 13 2016)
 
@@ -3470,7 +4372,7 @@ August 16, 2018
 - Scale circles when map is displayed at a pitch [#2541](https://github.com/mapbox/mapbox-gl-js/issues/2541)
 - Fix background pattern rendering bug [#2557](https://github.com/mapbox/mapbox-gl-js/pull/2557)
 - Fix bug that prevented removal of a `fill-pattern` from a fill layer [#2534](https://github.com/mapbox/mapbox-gl-js/issues/2534)
-- Fix `line-pattern` and `fill-pattern`rendering [#2596](https://github.com/mapbox/mapbox-gl-js/pull/2596)
+- Fix `line-pattern` and `fill-pattern` rendering [#2596](https://github.com/mapbox/mapbox-gl-js/pull/2596)
 - Fix some platform specific rendering bugs [#2553](https://github.com/mapbox/mapbox-gl-js/pull/2553)
 - Return empty object from `queryRenderedFeatures` before the map is loaded [#2621](https://github.com/mapbox/mapbox-gl-js/pull/2621)
 - Fix "there is no texture bound to the unit 1" warnings [#2509](https://github.com/mapbox/mapbox-gl-js/pull/2509)
@@ -3523,11 +4425,11 @@ August 16, 2018
 #### Breaking Changes
 
 - Replace `Map#featuresAt` and `Map#featuresIn` with `Map#queryRenderedFeatures` and `map.querySourceFeatures` ([#2224](https://github.com/mapbox/mapbox-gl-js/pull/2224))
-  - Replace `featuresAt` and `featuresIn` with `queryRenderedFeatures`
-  - Make `queryRenderedFeatures` synchronous, remove the callback and use the return value.
-  - Rename `layer` parameter to `layers` and make it an array of layer names.
-  - Remove the `radius` parameter. `radius` was used with `featuresAt` to account for style properties like `line-width` and `circle-radius`. `queryRenderedFeatures` accounts for these style properties. If you need to query a larger area, use a bounding box query instead of a point query.
-  - Remove the `includeGeometry` parameter because `queryRenderedFeatures` always includes geometries.
+    - Replace `featuresAt` and `featuresIn` with `queryRenderedFeatures`
+    - Make `queryRenderedFeatures` synchronous, remove the callback and use the return value.
+    - Rename `layer` parameter to `layers` and make it an array of layer names.
+    - Remove the `radius` parameter. `radius` was used with `featuresAt` to account for style properties like `line-width` and `circle-radius`. `queryRenderedFeatures` accounts for these style properties. If you need to query a larger area, use a bounding box query instead of a point query.
+    - Remove the `includeGeometry` parameter because `queryRenderedFeatures` always includes geometries.
 - `Map#debug` is renamed to `Map#showTileBoundaries` ([#2284](https://github.com/mapbox/mapbox-gl-js/pull/2284))
 - `Map#collisionDebug` is renamed to `Map#showCollisionBoxes` ([#2284](https://github.com/mapbox/mapbox-gl-js/pull/2284))
 
@@ -3719,7 +4621,7 @@ August 16, 2018
 
 #### API Improvements
 
-- Added an method to disable touch rotation ([#1777](https://github.com/mapbox/mapbox-gl-js/pull/1777))
+- Added a method to disable touch rotation ([#1777](https://github.com/mapbox/mapbox-gl-js/pull/1777))
 - Added a `position` option for `Attribution` ([#1689](https://github.com/mapbox/mapbox-gl-js/issues/1689))
 
 #### Bugfixes
@@ -3807,7 +4709,7 @@ August 16, 2018
 - Add statistics and checkboxes to debug page
 - Fix `Map#featuresAt` for non-4096 vector sources ([#1529](https://github.com/mapbox/mapbox-gl-js/issues/1529))
 - Don't fire `mousemove` on drag-pan
-- Fix maxBounds constrains ([#1539](https://github.com/mapbox/mapbox-gl-js/issues/1539))
+- Fix maxBounds constraints ([#1539](https://github.com/mapbox/mapbox-gl-js/issues/1539))
 - Fix maxBounds infinite loop ([#1538](https://github.com/mapbox/mapbox-gl-js/issues/1538))
 - Fix memory leak in worker
 - Assert valid `TileCoord`, fix wrap calculation in `TileCoord#cover` ([#1483](https://github.com/mapbox/mapbox-gl-js/issues/1483))
@@ -3847,24 +4749,22 @@ August 16, 2018
   with GeoJSON, and in the long term having a coordinate order that is consistent with GeoJSON will lead to less confusion
   and impedance mismatch than will a [latitude, longitude] order.
 
-  The following APIs were renamed:
+    The following APIs were renamed:
+    - `LatLng` was renamed to `LngLat`
+    - `LatLngBounds` was renamed to `LngLatBounds`
+    - `Popup#setLatLng` was renamed to `Popup#setLngLat`
+    - `Popup#getLatLng` was renamed to `Popup#getLngLat`
+    - The `latLng` property of Map events was renamed `lngLat`
 
-  - `LatLng` was renamed to `LngLat`
-  - `LatLngBounds` was renamed to `LngLatBounds`
-  - `Popup#setLatLng` was renamed to `Popup#setLngLat`
-  - `Popup#getLatLng` was renamed to `Popup#getLngLat`
-  - The `latLng` property of Map events was renamed `lngLat`
-
-  The following APIs now expect array coordinates in [longitude, latitude] order:
-
-  - `LngLat.convert`
-  - `LngLatBounds.convert`
-  - `Popup#setLngLat`
-  - The `center` and `maxBounds` options of the `Map` constructor
-  - The arguments to `Map#setCenter`, `Map#fitBounds`, `Map#panTo`, and `Map#project`
-  - The `center` option of `Map#jumpTo`, `Map#easeTo`, and `Map#flyTo`
-  - The `around` option of `Map#zoomTo`, `Map#rotateTo`, and `Map#easeTo`
-  - The `coordinates` properties of video and image sources
+    The following APIs now expect array coordinates in [longitude, latitude] order:
+    - `LngLat.convert`
+    - `LngLatBounds.convert`
+    - `Popup#setLngLat`
+    - The `center` and `maxBounds` options of the `Map` constructor
+    - The arguments to `Map#setCenter`, `Map#fitBounds`, `Map#panTo`, and `Map#project`
+    - The `center` option of `Map#jumpTo`, `Map#easeTo`, and `Map#flyTo`
+    - The `around` option of `Map#zoomTo`, `Map#rotateTo`, and `Map#easeTo`
+    - The `coordinates` properties of video and image sources
 
 - Updated to mapbox-gl-style-spec v8.0.0 ([Changelog](https://github.com/mapbox/mapbox-gl-style-spec/blob/v8.0.0/CHANGELOG.md)). Styles are
   now expected to be version 8. You can use the [gl-style-migrate](https://github.com/mapbox/mapbox-gl-style-lint#migrations)
@@ -3875,7 +4775,7 @@ August 16, 2018
   should now use the format `mapbox://fonts/:username/{fontstack}/{range}.pbf`.
 - Mapbox default styles are now hosted via the Styles API rather than www.mapbox.com. You can make use of the Styles API
   with a `mapbox://` style URL pointing to a v8 style, e.g. `mapbox://styles/mapbox/streets-v8`.
-- The v8 satellite style (`mapbox://styles/mapbox/satellite-v8`) is now a plain satellite style, and not longer supports labels
+- The v8 satellite style (`mapbox://styles/mapbox/satellite-v8`) is now a plain satellite style, and no longer supports labels
   or contour lines via classes. For a labeled satellite style, use `mapbox://styles/mapbox/satellite-hybrid`.
 
 - Removed `mbgl.config.HTTP_URL` and `mbgl.config.FORCE_HTTPS`; https is always used when connecting to the Mapbox API.
@@ -3902,20 +4802,20 @@ August 16, 2018
 - Refactored handlers to be individually included in Map options, or enable/disable them individually at runtime, e.g. `map.scrollZoom.disable()`.
 - New feature: Batch operations can now be done at once, improving performance for calling multiple style functions: ([#1352](https://github.com/mapbox/mapbox-gl-js/pull/1352))
 
-  ```js
-  style.batch(function (s) {
-    s.addLayer({ id: "first", type: "symbol", source: "streets" });
-    s.addLayer({ id: "second", type: "symbol", source: "streets" });
-    s.addLayer({ id: "third", type: "symbol", source: "terrain" });
-    s.setPaintProperty("first", "text-color", "black");
-    s.setPaintProperty("first", "text-halo-color", "white");
-  });
-  ```
+    ```js
+    style.batch(function (s) {
+        s.addLayer({ id: 'first', type: 'symbol', source: 'streets' });
+        s.addLayer({ id: 'second', type: 'symbol', source: 'streets' });
+        s.addLayer({ id: 'third', type: 'symbol', source: 'terrain' });
+        s.setPaintProperty('first', 'text-color', 'black');
+        s.setPaintProperty('first', 'text-halo-color', 'white');
+    });
+    ```
 
 - Improved documentation
 - `featuresAt` performance improvements by exposing `includeGeometry` option
 - Better label placement along lines ([#1283](https://github.com/mapbox/mapbox-gl-js/pull/1283))
-- Improvements to round linejoins on semi-transparent lines (mapbox/mapbox-gl-native[#1771](https://github.com/mapbox/mapbox-gl-js/pull/1771))
+- Improvements to round linejoins on semi-transparent lines ([mapbox/mapbox-gl-native#1771](https://github.com/mapbox/mapbox-gl-native/issues/1771))
 - Round zoom levels for raster tile loading ([@2a2aec](https://github.com/mapbox/mapbox-gl-js/commit/2a2aec44a39e11e73bdf663258bd6d52b83775f5))
 - Source#reload cannot be called if source is not loaded ([#1198](https://github.com/mapbox/mapbox-gl-js/issues/1198))
 - Events bubble to the canvas container for custom overlays ([#1301](https://github.com/mapbox/mapbox-gl-js/pull/1301))
@@ -3933,19 +4833,19 @@ August 16, 2018
 - `map.setView(latlng, zoom, bearing)` has been removed. Use
   [`map.jumpTo(options)`](https://www.mapbox.com/mapbox-gl-js/api/#map/jumpto) instead:
 
-  ```js
-  map.setView([40, -74.5], 9); // 0.7.0 or earlier
-  map.jumpTo({ center: [40, -74.5], zoom: 9 }); // now
-  ```
+    ```js
+    map.setView([40, -74.5], 9); // 0.7.0 or earlier
+    map.jumpTo({ center: [40, -74.5], zoom: 9 }); // now
+    ```
 
 - [`map.easeTo`](https://www.mapbox.com/mapbox-gl-js/api/#map/easeto) and
   [`map.flyTo`](https://www.mapbox.com/mapbox-gl-js/api/#map/flyto) now accept a single
   options object rather than positional parameters:
 
-  ```js
-  map.easeTo([40, -74.5], 9, null, { duration: 400 }); // 0.7.0 or earlier
-  map.easeTo({ center: [40, -74.5], zoom: 9, duration: 400 }); // now
-  ```
+    ```js
+    map.easeTo([40, -74.5], 9, null, { duration: 400 }); // 0.7.0 or earlier
+    map.easeTo({ center: [40, -74.5], zoom: 9, duration: 400 }); // now
+    ```
 
 - `mapboxgl.Source` is no longer exported. Use `map.addSource()` instead. See the
   [GeoJSON line](https://www.mapbox.com/mapbox-gl-js/example/geojson-line/) or

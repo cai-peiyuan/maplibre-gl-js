@@ -1,7 +1,7 @@
 import {describe, beforeEach, afterEach, test, expect, vi} from 'vitest';
-import simulate from '../../../test/unit/lib/simulate_interaction';
-import {createMap as globalCreateMap, beforeMapTest} from '../../util/test/util';
-import {NavigationControl} from './navigation_control';
+import simulate from '../../../test/unit/lib/simulate_interaction.ts';
+import {createMap as globalCreateMap, beforeMapTest} from '../../util/test/util.ts';
+import {NavigationControl} from './navigation_control.ts';
 
 function createMap() {
     return globalCreateMap();
@@ -237,15 +237,100 @@ describe('NavigationControl', () => {
         expect(spySetBearing).toHaveBeenCalled();
     });
 
-    test('zoom buttons round to nearest zoomSnap if defined', () => {
-        map.setZoomSnap(1.0);
-        map.setZoom(9.7);
+    test('zoom in button triggers map zoom in', () => {
         map.addControl(new NavigationControl());
 
-        const spy = vi.spyOn(map, 'zoomTo');
+        const spy = vi.spyOn(map, 'zoomIn');
         const zoomInButton = map.getContainer().querySelector('.maplibregl-ctrl-zoom-in');
         simulate.click(zoomInButton);
 
-        expect(spy).toHaveBeenCalledWith(11.0, expect.anything(), expect.anything());
+        expect(spy).toHaveBeenCalledTimes(1);
     });
+
+    test('disables zoom out when the viewport constrains the minimum zoom', () => {
+        const container = window.document.createElement('div');
+        Object.defineProperty(container, 'clientWidth', {value: 560});
+        Object.defineProperty(container, 'clientHeight', {value: 560});
+        map.remove();
+        map = globalCreateMap({container, minZoom: 0, zoom: 0});
+
+        map.addControl(new NavigationControl());
+
+        const zoomOutButton: HTMLButtonElement = map.getContainer().querySelector('.maplibregl-ctrl-zoom-out');
+        expect(zoomOutButton.disabled).toBe(true);
+    });
+
+    test('disables zoom out after a resize raises the constrained minimum zoom', () => {
+        const container = window.document.createElement('div');
+        Object.defineProperty(container, 'clientWidth', {value: 512, configurable: true});
+        Object.defineProperty(container, 'clientHeight', {value: 512, configurable: true});
+        map.remove();
+        map = globalCreateMap({container, minZoom: 0, zoom: 0.1});
+        map.addControl(new NavigationControl());
+
+        const zoomOutButton: HTMLButtonElement = map.getContainer().querySelector('.maplibregl-ctrl-zoom-out');
+        expect(zoomOutButton.disabled).toBe(false);
+
+        Object.defineProperty(container, 'clientWidth', {value: 560});
+        Object.defineProperty(container, 'clientHeight', {value: 560});
+        map.resize();
+
+        expect(zoomOutButton.disabled).toBe(true);
+    });
+
+    test('enables zoom in after setMaxZoom raises the maximum above the current zoom', () => {
+        map.remove();
+        map = globalCreateMap({zoom: 10, maxZoom: 10});
+        map.addControl(new NavigationControl());
+
+        const zoomInButton: HTMLButtonElement = map.getContainer().querySelector('.maplibregl-ctrl-zoom-in');
+        expect(zoomInButton.disabled).toBe(true);
+
+        map.setMaxZoom(18);
+
+        expect(map.getZoom()).toBe(10);
+        expect(zoomInButton.disabled).toBe(false);
+        expect(zoomInButton.getAttribute('aria-disabled')).toBe('false');
+    });
+
+    test('disables zoom in after setMaxZoom lowers the maximum to the current zoom', () => {
+        map.remove();
+        map = globalCreateMap({zoom: 10});
+        map.addControl(new NavigationControl());
+
+        const zoomInButton: HTMLButtonElement = map.getContainer().querySelector('.maplibregl-ctrl-zoom-in');
+        expect(zoomInButton.disabled).toBe(false);
+
+        map.setMaxZoom(10);
+
+        expect(zoomInButton.disabled).toBe(true);
+    });
+
+    test('updates zoom out after setMinZoom changes the minimum without moving the map', () => {
+        map.remove();
+        map = globalCreateMap({zoom: 10});
+        map.addControl(new NavigationControl());
+
+        const zoomOutButton: HTMLButtonElement = map.getContainer().querySelector('.maplibregl-ctrl-zoom-out');
+        expect(zoomOutButton.disabled).toBe(false);
+
+        map.setMinZoom(10);
+        expect(zoomOutButton.disabled).toBe(true);
+
+        map.setMinZoom(null);
+        expect(zoomOutButton.disabled).toBe(false);
+    });
+
+    test('stops updating the zoom buttons after it is removed', () => {
+        map.remove();
+        map = globalCreateMap({zoom: 10, maxZoom: 10});
+        const control = new NavigationControl();
+        map.addControl(control);
+
+        map.removeControl(control);
+
+        // A leftover listener would call into the removed control, which no longer has a map.
+        expect(() => map.setMaxZoom(18)).not.toThrow();
+    });
+
 });

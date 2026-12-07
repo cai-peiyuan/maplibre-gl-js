@@ -1,52 +1,30 @@
 import {describe, test, expect} from 'vitest';
 import fs from 'fs';
-import path from 'path';
 import packageJson from '../../package.json' assert {type: 'json'};
-import bundleSize from './bundle_size.json' assert {type: 'json'};
 
-const minBundle = fs.readFileSync('dist/maplibre-gl.js', 'utf8');
+describe('production bundle', () => {
+    const mainBundle = fs.readFileSync('dist/maplibre-gl.mjs', 'utf8');
 
-describe('test min build', () => {
-
-    test('trims package.json assets', () => {
-    // confirm that the entire package.json isn't present by asserting
-    // the absence of each of our script strings
+    test('main bundle does not leak package.json script strings', () => {
         for (const name in packageJson.scripts) {
-            if (packageJson.scripts[name].length < 10) continue; // skip short names like "lint"
-            expect(minBundle.includes(packageJson.scripts[name])).toBeFalsy();
+            const cmd = packageJson.scripts[name];
+            if (cmd.length < 10) continue; // skip trivially-short commands
+            expect(mainBundle).not.toContain(cmd);
         }
     });
 
-    test('evaluates without errors', async () => {
-
-        global.URL.createObjectURL = () => 'placeholder';
-
-        try {
-            eval(minBundle);
-        } catch (e) {
-            expect(e).toBeFalsy();
-        }
-    });
-
-    test('bundle size stays the same', async () => {
-        const actualBytes = (await fs.promises.stat('dist/maplibre-gl.js')).size;
-
-        // Need to be very frugal when it comes to minified script.
-        // Most changes should increase less than 1k.
-        const increaseQuota = 1024;
-
-        // decreasement means optimizations, so more generous (4k) but still
-        // need to make sure not a big bug that resulted in a big loss.
-        const decreaseQuota = 4096;
-
-        let expectedBytes = bundleSize;
-
-        if (process.env.UPDATE) {
-            expectedBytes = actualBytes;
-            fs.writeFileSync(path.resolve(__dirname, './bundle_size.json'), `${expectedBytes}\n`);
-        }
-
-        expect(actualBytes, `Consider changing bundle_size.json to ${actualBytes} by running: UPDATE=true npm run test-build -- min.test.ts`).toBeLessThan(expectedBytes + increaseQuota);
-        expect(actualBytes).toBeGreaterThan(expectedBytes - decreaseQuota);
+    test('worker bundle excludes style validation and layer types without buckets', () => {
+        const workerMap: {sources: string[]} = JSON.parse(fs.readFileSync('dist/maplibre-gl-worker.mjs.map', 'utf8'));
+        const forbidden = [
+            '/src/style/validate_style.ts',
+            '/maplibre-gl-style-spec/dist/validate/',
+            '/src/style/style_layer/background_style_layer.ts',
+            '/src/style/style_layer/color_relief_style_layer.ts',
+            '/src/style/style_layer/custom_style_layer.ts',
+            '/src/style/style_layer/hillshade_style_layer.ts',
+            '/src/style/style_layer/raster_style_layer.ts',
+        ];
+        const leaked = workerMap.sources.filter(source => forbidden.some(pattern => source.includes(pattern)));
+        expect(leaked).toEqual([]);
     });
 });

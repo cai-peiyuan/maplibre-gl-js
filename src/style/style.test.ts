@@ -1,34 +1,42 @@
 import {describe, beforeEach, afterEach, test, expect, vi, type MockInstance} from 'vitest';
-import {Style} from './style';
-import {TileManager} from '../tile/tile_manager';
-import {StyleLayer} from './style_layer';
-import {extend} from '../util/util';
-import {Event} from '../util/evented';
-import {RGBAImage} from '../util/image';
-import {rtlMainThreadPluginFactory} from '../source/rtl_text_plugin_main_thread';
-import {browser} from '../util/browser';
-import {OverscaledTileID} from '../tile/tile_id';
+import {Style} from './style.ts';
+import {TileManager} from '../tile/tile_manager.ts';
+import {StyleLayer} from './style_layer.ts';
+import {ErrorEvent, Event} from '../util/evented.ts';
+import {MapSourceDataEvent} from '../ui/events.ts';
+import {RGBAImage} from '../util/image.ts';
+import {rtlMainThreadPluginFactory} from '../source/rtl_text_plugin_main_thread.ts';
+import {browser} from '../util/browser.ts';
+import {OverscaledTileID} from '../tile/tile_id.ts';
 import {fakeServer, type FakeServer} from 'nise';
+import {ImageRequest} from '../util/image_request.ts';
+import {EvaluationParameters} from './evaluation_parameters.ts';
+import {Color, type Feature, type LayerSpecification, type GeoJSONSourceSpecification, type FilterSpecification, type SourceSpecification, type StyleSpecification, type SymbolLayerSpecification, type SkySpecification, type CameraFunctionSpecification} from '@maplibre/maplibre-gl-style-spec';
+import {StubMap, createTestCamera, sleep, waitForEvent} from '../util/test/util.ts';
+import {setNow, restoreNow} from '../util/time_control.ts';
+import {RTLPluginLoadedEventName} from '../source/rtl_text_plugin_status.ts';
+import {MessageType} from '../util/actor_messages.ts';
+import {createMapStore} from '../store/map_state.ts';
 
-import {type EvaluationParameters} from './evaluation_parameters';
-import {Color, type Feature, type LayerSpecification, type GeoJSONSourceSpecification, type FilterSpecification, type SourceSpecification, type StyleSpecification, type SymbolLayerSpecification, type SkySpecification} from '@maplibre/maplibre-gl-style-spec';
-import {type GeoJSONSource} from '../source/geojson_source';
-import {StubMap, sleep, waitForEvent} from '../util/test/util';
-import {RTLPluginLoadedEventName} from '../source/rtl_text_plugin_status';
-import {MessageType} from '../util/actor_messages';
-import {MercatorTransform} from '../geo/projection/mercator_transform';
-import {type Tile} from '../tile/tile';
+import type {PossiblyEvaluated} from './properties.ts';
+import type {ProjectedCamera} from '../camera/projected_camera.ts';
+import type {SymbolLayoutProps, SymbolLayoutPropsPossiblyEvaluated} from './style_layer/symbol_style_layer_properties.g.ts';
+import type {CirclePaintProps, CirclePaintPropsPossiblyEvaluated} from './style_layer/circle_style_layer_properties.g.ts';
+import type {Tile} from '../tile/tile.ts';
+import type {GeoJSONSource} from '../source/geojson_source.ts';
+import type {CanvasSource} from '../source/canvas_source.ts';
+import type {AJAXError} from '../util/ajax.ts';
 import type Point from '@mapbox/point-geometry';
-import {type PossiblyEvaluated} from './properties';
-import {type SymbolLayoutProps, type SymbolLayoutPropsPossiblyEvaluated} from './style_layer/symbol_style_layer_properties.g';
-import {type CirclePaintProps, type CirclePaintPropsPossiblyEvaluated} from './style_layer/circle_style_layer_properties.g';
+import type {BackgroundStyleLayer} from './style_layer/background_style_layer.ts';
+import type {WorldCoordinateHelper} from '../geo/world_types.ts';
 
 function createStyleJSON(properties?): StyleSpecification {
-    return extend({
+    return {
         'version': 8,
         'sources': {},
-        'layers': []
-    }, properties);
+        'layers': [],
+        ...properties,
+    };
 }
 
 function createSource() {
@@ -51,10 +59,16 @@ function createGeoJSONSource(): GeoJSONSourceSpecification {
     };
 }
 
+const mixedLegacyAndExpressionFilter = [
+    'all',
+    ['==', ['get', 'class'], 'rail'],
+    ['in', 'name', '']
+] as any as FilterSpecification;
+
 const getStubMap = () => new StubMap() as any;
 
 function createStyle(map = getStubMap()) {
-    const style = new Style(map);
+    const style = new Style(map, createMapStore());
     map.style = style;
     return style;
 }
@@ -65,7 +79,8 @@ let mockConsoleError: MockInstance;
 beforeEach(() => {
     global.fetch = null;
     server = fakeServer.create();
-    mockConsoleError = vi.spyOn(console, 'error').mockImplementation(() => { });
+    ImageRequest.resetRequestQueue();
+    mockConsoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
 afterEach(() => {
@@ -76,7 +91,7 @@ afterEach(() => {
 describe('Style', () => {
     test('RTL plugin load reloads vector source but not raster source', async() => {
         const map = getStubMap();
-        const style = new Style(map);
+        const style = new Style(map, createMapStore());
         map.style = style;
         style.loadJSON({
             'version': 8,
@@ -110,7 +125,7 @@ describe('Style', () => {
 
 describe('Style.loadURL', () => {
     test('fires "dataloading"', () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         const spy = vi.fn();
 
         style.on('dataloading', spy);
@@ -125,7 +140,7 @@ describe('Style.loadURL', () => {
         const map = getStubMap();
         const spy = vi.spyOn(map._requestManager, 'transformRequest');
 
-        const style = new Style(map);
+        const style = new Style(map, createMapStore());
         style.loadURL('style.json');
 
         expect(spy).toHaveBeenCalledTimes(1);
@@ -133,13 +148,34 @@ describe('Style.loadURL', () => {
         expect(spy.mock.calls[0][1]).toBe('Style');
     });
 
+    test('can asynchronously transform style request', async () => {
+        server.respondWith('style.json', JSON.stringify(createStyleJSON()));
+
+        const map = getStubMap();
+        map._requestManager.transformRequest = async (url, type) => ({
+            url,
+            type,
+            headers: {Authorization: 'Bearer token'}
+        });
+
+        const style = new Style(map, createMapStore());
+        style.loadURL('style.json');
+        await sleep(0);
+        server.respond();
+        await waitForEvent(style, 'data', (event) => event.dataType === 'style');
+
+        expect(server.requests[0].url).toBe('style.json');
+        expect(server.requests[0].requestHeaders.Authorization).toBe('Bearer token');
+    });
+
     test('validates the style', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
 
         const errorPromise = style.once('error');
 
         style.loadURL('style.json');
         server.respondWith(JSON.stringify(createStyleJSON({version: 'invalid'})));
+        await sleep(0);
         server.respond();
 
         const {error} = await errorPromise;
@@ -147,15 +183,16 @@ describe('Style.loadURL', () => {
         expect(error.message).toMatch(/version/);
     });
 
-    test('cancels pending requests if removed', () => {
-        const style = new Style(getStubMap());
+    test('cancels pending requests if removed', async () => {
+        const style = new Style(getStubMap(), createMapStore());
         style.loadURL('style.json');
+        await sleep(0);
         style._remove();
         expect((server.lastRequest as any).aborted).toBe(true);
     });
 
     test('does not fire an error if removed', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         const spy = vi.fn();
 
         style.on('error', spy);
@@ -167,21 +204,22 @@ describe('Style.loadURL', () => {
     });
 
     test('fires an error if the request fails', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         const errorStatus = 400;
 
         const promise = style.once('error');
         style.loadURL('style.json');
-        server.respondWith(request => request.respond(errorStatus));
+        server.respondWith(request => { request.respond(errorStatus); });
+        await sleep(0);
         server.respond();
         const {error} = await promise;
 
         expect(error).toBeTruthy();
-        expect(error.status).toBe(errorStatus);
+        expect((error as AJAXError).status).toBe(errorStatus);
     });
 
     test('does not throw if request is pending when removed', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON());
         await style.once('style.load');
 
@@ -197,15 +235,34 @@ describe('Style.loadURL', () => {
 
 describe('Style.loadJSON', () => {
     test('serialize() returns undefined until style is loaded', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON());
         expect(style.serialize()).toBeUndefined();
         await style.once('style.load');
         expect(style.serialize()).toEqual(createStyleJSON());
     });
 
+    test('loads a style whose filter mixes legacy and expression syntax, warning instead of blanking the map', async () => {
+        const style = new Style(getStubMap(), createMapStore());
+        const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const errorSpy = vi.fn();
+        style.on('error', errorSpy);
+
+        style.loadJSON(createStyleJSON({
+            sources: {geojson: createGeoJSONSource()},
+            layers: [{id: 'symbol', type: 'symbol', source: 'geojson', filter: mixedLegacyAndExpressionFilter}]
+        }));
+
+        await style.once('style.load');
+
+        expect(errorSpy).not.toHaveBeenCalled();
+        expect(style.getLayer('symbol')).toBeTruthy();
+        expect(style.getFilter('symbol')).toEqual(mixedLegacyAndExpressionFilter);
+        expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('Mixing deprecated filter syntax with expression syntax'));
+    });
+
     test('fires "dataloading" (synchronously)', () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         const spy = vi.fn();
 
         style.on('dataloading', spy);
@@ -217,7 +274,7 @@ describe('Style.loadJSON', () => {
     });
 
     test('fires "data" (asynchronously)', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
 
         style.loadJSON(createStyleJSON());
 
@@ -237,7 +294,7 @@ describe('Style.loadJSON', () => {
         server.respondWith('GET', 'http://example.com/sprite.png', new ArrayBuffer(8));
         server.respondWith('GET', 'http://example.com/sprite.json', '{}');
 
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
 
         style.loadJSON({
             'version': 8,
@@ -253,6 +310,7 @@ describe('Style.loadJSON', () => {
         expect(e.dataType).toBe('style');
 
         const promise = style.once('data');
+        await sleep(0);
         server.respond();
 
         await promise;
@@ -271,7 +329,7 @@ describe('Style.loadJSON', () => {
         server.respondWith('GET', 'http://example.com/sprite.png', new ArrayBuffer(8));
         server.respondWith('GET', 'http://example.com/sprite.json', '{"image1": {"width": 1, "height": 1, "x": 0, "y": 0, "pixelRatio": 1.0}}');
 
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
 
         style.loadJSON({
             'version': 8,
@@ -286,6 +344,7 @@ describe('Style.loadJSON', () => {
 
         const secondDataPromise = style.once('data');
 
+        await sleep(0);
         server.respond();
 
         const secondDateEvent = await secondDataPromise;
@@ -300,7 +359,7 @@ describe('Style.loadJSON', () => {
     });
 
     test('validates the style', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
 
         const promise = style.once('error');
         style.loadJSON(createStyleJSON({version: 'invalid'}));
@@ -313,17 +372,15 @@ describe('Style.loadJSON', () => {
     test('creates sources', async () => {
         const style = createStyle();
 
-        style.loadJSON(extend(createStyleJSON(), {
-            'sources': {
-                'mapLibre': {
-                    'type': 'vector',
-                    'tiles': []
-                }
+        style.loadJSON({...createStyleJSON(), 'sources': {
+            'mapLibre': {
+                'type': 'vector',
+                'tiles': []
             }
-        }));
+        }});
 
         await style.once('style.load');
-        expect(style.tileManagers['mapLibre'] instanceof TileManager).toBeTruthy();
+        expect(style.tileManagers['mapLibre']).toBeInstanceOf(TileManager);
     });
 
     test('creates layers', async () => {
@@ -345,7 +402,7 @@ describe('Style.loadJSON', () => {
         });
 
         await style.once('style.load');
-        expect(style.getLayer('fill') instanceof StyleLayer).toBeTruthy();
+        expect(style.getLayer('fill')).toBeInstanceOf(StyleLayer);
     });
 
     test('transforms sprite json and image URLs before request', async () => {
@@ -353,9 +410,7 @@ describe('Style.loadJSON', () => {
         const transformSpy = vi.spyOn(map._requestManager, 'transformRequest');
         const style = createStyle(map);
 
-        style.loadJSON(extend(createStyleJSON(), {
-            'sprite': 'http://example.com/sprites/bright-v8'
-        }));
+        style.loadJSON({...createStyleJSON(), 'sprite': 'http://example.com/sprites/bright-v8'});
 
         await style.once('style.load');
 
@@ -366,7 +421,7 @@ describe('Style.loadJSON', () => {
         expect(transformSpy.mock.calls[1][1]).toBe('SpriteImage');
     });
 
-    test('emits an error on non-existant vector source layer', async () => {
+    test('emits an error on non-existent vector source layer', async () => {
         const style = createStyle();
         style.loadJSON(createStyleJSON({
             sources: {
@@ -392,13 +447,13 @@ describe('Style.loadJSON', () => {
         const event = await style.once('error');
         const err = event.error;
         expect(err).toBeTruthy();
-        expect(err.toString().indexOf('-source-layer-') !== -1).toBeTruthy();
-        expect(err.toString().indexOf('-source-id-') !== -1).toBeTruthy();
-        expect(err.toString().indexOf('-layer-id-') !== -1).toBeTruthy();
+        expect(err.toString()).toContain('-source-layer-');
+        expect(err.toString()).toContain('-source-id-');
+        expect(err.toString()).toContain('-layer-id-');
     });
 
     test('sets up layer event forwarding', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON({
             layers: [{
                 id: 'background',
@@ -409,16 +464,16 @@ describe('Style.loadJSON', () => {
         const errorPromise = style.once('error');
 
         await style.once('style.load');
-        style._layers.background.fire(new Event('error', {mapLibre: true}));
+        style._layers.background.fire(new ErrorEvent(new Error('test'), {mapLibre: true}));
 
         const e = await errorPromise;
-        expect(e.layer).toEqual({id: 'background'});
-        expect(e.mapLibre).toBeTruthy();
+        expect((e as any).layer).toEqual({id: 'background'});
+        expect((e as any).mapLibre).toBeTruthy();
     });
 
     test('sets terrain if defined', async () => {
         const map = getStubMap();
-        const style = new Style(map);
+        const style = new Style(map, createMapStore());
         map.setTerrain = vi.fn();
         style.loadJSON(createStyleJSON({
             sources: {'source-id': createGeoJSONSource()},
@@ -432,7 +487,7 @@ describe('Style.loadJSON', () => {
 
     test('sets state if defined', async () => {
         const map = getStubMap();
-        const style = new Style(map);
+        const style = new Style(map, createMapStore());
         style.loadJSON(createStyleJSON({
             state: {
                 foo: {
@@ -465,7 +520,7 @@ describe('Style.loadJSON', () => {
             }]
         });
 
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON(), {
             transformStyle: (prevStyle, nextStyle) => ({
                 ...nextStyle,
@@ -488,7 +543,7 @@ describe('Style.loadJSON', () => {
     });
 
     test('propagates global state object to layers', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(
             createStyleJSON({
                 sources: {
@@ -519,7 +574,7 @@ describe('Style.loadJSON', () => {
     });
 
     test('propagates global state object to layers added after loading style', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(
             createStyleJSON({
                 sources: {
@@ -543,15 +598,14 @@ describe('Style.loadJSON', () => {
         // was used when evaluating the layer
         const globalState = {color: {default: 'red'}, radius: {default: 12}};
         style.setGlobalState(globalState);
-        const layer = style.getLayer('layer-id');
-        layer.recalculate({} as EvaluationParameters, []);
-        const paint = layer.paint as PossiblyEvaluated<CirclePaintProps, CirclePaintPropsPossiblyEvaluated>;
+        style.update({} as EvaluationParameters);
+        const paint = style.getLayer('layer-id').paint as PossiblyEvaluated<CirclePaintProps, CirclePaintPropsPossiblyEvaluated>;
         expect(paint.get('circle-color').evaluate({} as Feature, {})).toEqual(new Color(1, 0, 0, 1));
-        expect(paint.get('circle-radius').evaluate({} as Feature, {})).toEqual(12);
+        expect(paint.get('circle-radius').evaluate({} as Feature, {})).toBe(12);
     });
 
     test('does not throw if request is pending when removed', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON());
         await style.once('style.load');
 
@@ -573,7 +627,7 @@ describe('Style.loadJSON', () => {
 
 describe('Style._load', () => {
     test('initiates sprite loading when it\'s present', () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
 
         const prevStyleSpec = createStyleJSON({
             sprite: 'https://example.com/test1'
@@ -590,7 +644,7 @@ describe('Style._load', () => {
     });
 
     test('does not initiate sprite loading when it\'s absent (undefined)', () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
 
         const prevStyleSpec = createStyleJSON({
             sprite: 'https://example.com/test1'
@@ -605,8 +659,8 @@ describe('Style._load', () => {
     });
 
     test('layers are broadcasted to worker', () => {
-        const style = new Style(getStubMap());
-        let dispatchType: MessageType;
+        const style = new Style(getStubMap(), createMapStore());
+        let dispatchType: string;
         let dispatchData;
         const styleSpec = createStyleJSON({
             layers: [{
@@ -635,7 +689,7 @@ describe('Style._load', () => {
     });
 
     test('validate style when validate option is true', () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         const styleSpec = createStyleJSON({
             layers: [{
                 id: 'background',
@@ -645,7 +699,7 @@ describe('Style._load', () => {
                 type: 'custom'
             }]
         });
-        const stub = vi.spyOn(console, 'error');
+        const stub = vi.spyOn(console, 'error').mockImplementation(() => {});
 
         style._load(styleSpec, {validate: true});
 
@@ -658,7 +712,7 @@ describe('Style._load', () => {
     });
 
     test('layers are NOT serialized immediately after creation', () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         const styleSpec = createStyleJSON({
             layers: [{
                 id: 'background',
@@ -674,7 +728,7 @@ describe('Style._load', () => {
     });
 
     test('projection is mercator if not specified', () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         const styleSpec = createStyleJSON({
             layers: [{
                 id: 'background',
@@ -686,11 +740,23 @@ describe('Style._load', () => {
         expect(style.projection.name).toBe('mercator');
         expect(style.serialize().projection).toBeUndefined();
     });
+
+    test('evaluates a projection from the global state without a warning', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const style = new Style(getStubMap(), createMapStore());
+        const styleSpec = createStyleJSON({
+            state: {projectionType: {default: 'vertical-perspective'}},
+            projection: {type: ['global-state', 'projectionType']}
+        });
+
+        style._load(styleSpec, {validate: false});
+        expect(warn).not.toHaveBeenCalled();
+    });
 });
 
 describe('Style._remove', () => {
     test('removes cache sources and clears their tiles', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON({
             sources: {'source-id': createGeoJSONSource()}
         }));
@@ -709,7 +775,7 @@ describe('Style._remove', () => {
     });
 
     test('deregisters plugin listener', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON());
         vi.spyOn(rtlMainThreadPluginFactory(), 'off');
 
@@ -720,7 +786,135 @@ describe('Style._remove', () => {
     });
 });
 
+describe('Style.destroy', () => {
+    test('deregisters plugin listener', async () => {
+        const style = new Style(getStubMap(), createMapStore());
+        style.loadJSON(createStyleJSON());
+        vi.spyOn(rtlMainThreadPluginFactory(), 'off');
+
+        await style.once('style.load');
+        style.destroy();
+
+        expect(rtlMainThreadPluginFactory().off).toHaveBeenCalledWith(RTLPluginLoadedEventName, style._rtlPluginLoaded);
+    });
+});
+
 describe('Style.update', () => {
+    test('debounces setImages broadcast to once per update', async () => {
+        const style = createStyle();
+        style.loadJSON(createStyleJSON());
+
+        await style.once('style.load');
+
+        const spy = vi.fn().mockResolvedValue({});
+        style.dispatcher.broadcast = spy;
+
+        // Add multiple images — should NOT broadcast setImages immediately
+        style.addImage('img1', {data: new RGBAImage({width: 1, height: 1}, new Uint8Array(4)), pixelRatio: 1, sdf: false});
+        style.addImage('img2', {data: new RGBAImage({width: 1, height: 1}, new Uint8Array(4)), pixelRatio: 1, sdf: false});
+        style.addImage('img3', {data: new RGBAImage({width: 1, height: 1}, new Uint8Array(4)), pixelRatio: 1, sdf: false});
+
+        expect(spy.mock.calls.filter(c => c[0] === MessageType.setImages)).toHaveLength(0);
+
+        // After update(), should broadcast exactly once with all images
+        style.update({} as EvaluationParameters);
+
+        const setImagesCalls = spy.mock.calls.filter(c => c[0] === MessageType.setImages);
+        expect(setImagesCalls).toHaveLength(1);
+        expect(setImagesCalls[0][1]).toContain('img1');
+        expect(setImagesCalls[0][1]).toContain('img2');
+        expect(setImagesCalls[0][1]).toContain('img3');
+    });
+
+    test('does not broadcast setImages when no images changed', async () => {
+        const style = createStyle();
+        style.loadJSON(createStyleJSON({
+            layers: [{id: 'bg', type: 'background'}]
+        }));
+
+        await style.once('style.load');
+
+        const spy = vi.fn().mockResolvedValue({});
+        style.dispatcher.broadcast = spy;
+
+        // Trigger an update that changes layers but not images
+        style.removeLayer('bg');
+        style.update({} as EvaluationParameters);
+
+        const setImagesCalls = spy.mock.calls.filter(c => c[0] === MessageType.setImages);
+        expect(setImagesCalls).toHaveLength(0);
+    });
+
+    test('broadcasts setImages before updateLayers', async () => {
+        const style = createStyle();
+        style.loadJSON(createStyleJSON({
+            sources: {source: {type: 'vector'}},
+            layers: [{id: 'fill', source: 'source', 'source-layer': 'layer', type: 'fill'}]
+        }));
+
+        await style.once('style.load');
+
+        const spy = vi.fn().mockResolvedValue({});
+        style.dispatcher.broadcast = spy;
+
+        // Trigger both image and layer changes in the same frame
+        style.addImage('img1', {data: new RGBAImage({width: 1, height: 1}, new Uint8Array(4)), pixelRatio: 1, sdf: false});
+        style.addLayer({id: 'fill2', source: 'source', type: 'fill', 'source-layer': 'layer'});
+        style.update({} as EvaluationParameters);
+
+        const broadcastTypes = spy.mock.calls.map(c => c[0]);
+        const setImagesIndex = broadcastTypes.indexOf(MessageType.setImages);
+        const updateLayersIndex = broadcastTypes.indexOf(MessageType.updateLayers);
+
+        expect(setImagesIndex).toBeGreaterThanOrEqual(0);
+        expect(updateLayersIndex).toBeGreaterThanOrEqual(0);
+        expect(setImagesIndex).toBeLessThan(updateLayersIndex);
+    });
+
+    test('debounces setImages broadcast for removeImage', async () => {
+        const style = createStyle();
+        style.loadJSON(createStyleJSON());
+
+        await style.once('style.load');
+
+        style.addImage('img1', {data: new RGBAImage({width: 1, height: 1}, new Uint8Array(4)), pixelRatio: 1, sdf: false});
+        style.addImage('img2', {data: new RGBAImage({width: 1, height: 1}, new Uint8Array(4)), pixelRatio: 1, sdf: false});
+        style.update({} as EvaluationParameters);
+
+        const spy = vi.fn().mockResolvedValue({});
+        style.dispatcher.broadcast = spy;
+
+        style.removeImage('img1');
+
+        expect(spy.mock.calls.filter(c => c[0] === MessageType.setImages)).toHaveLength(0);
+
+        style.update({} as EvaluationParameters);
+
+        const setImagesCalls = spy.mock.calls.filter(c => c[0] === MessageType.setImages);
+        expect(setImagesCalls).toHaveLength(1);
+        expect(setImagesCalls[0][1]).not.toContain('img1');
+        expect(setImagesCalls[0][1]).toContain('img2');
+    });
+
+    test('updateImage does not trigger setImages broadcast', async () => {
+        const style = createStyle();
+        style.loadJSON(createStyleJSON());
+
+        await style.once('style.load');
+
+        style.addImage('img1', {data: new RGBAImage({width: 1, height: 1}, new Uint8Array(4)), pixelRatio: 1, sdf: false});
+        style.update({} as EvaluationParameters);
+
+        const spy = vi.fn().mockResolvedValue({});
+        style.dispatcher.broadcast = spy;
+
+        style.updateImage('img1', {data: new RGBAImage({width: 1, height: 1}, new Uint8Array(4)), pixelRatio: 1, sdf: false});
+        style.update({} as EvaluationParameters);
+
+        const setImagesCalls = spy.mock.calls.filter(c => c[0] === MessageType.setImages);
+        expect(setImagesCalls).toHaveLength(0);
+    });
+
     test('on error', async () => {
         const style = createStyle();
         style.loadJSON({
@@ -738,7 +932,7 @@ describe('Style.update', () => {
             }]
         });
 
-        style.on('error', (error) => { expect(error).toBeFalsy(); });
+        style.on('error', (error) => expect(error).toBeFalsy());
 
         await style.once('style.load');
         style.addLayer({id: 'first', source: 'source', type: 'fill', 'source-layer': 'source-layer'}, 'second');
@@ -752,14 +946,14 @@ describe('Style.update', () => {
 
         expect(spy).toHaveBeenCalled();
         expect(spy.mock.calls[0][0]).toBe(MessageType.updateLayers);
-        expect(spy.mock.calls[0][1]['layers'].map((layer) => { return layer.id; })).toEqual(['first', 'third']);
+        expect(spy.mock.calls[0][1]['layers'].map((layer) => layer.id)).toEqual(['first', 'third']);
         expect(spy.mock.calls[0][1]['removedIds']).toEqual(['second']);
     });
 });
 
 describe('Style.setState', () => {
     test('throw before loaded', () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         expect(() => style.setState(createStyleJSON())).toThrow(/load/i);
     });
 
@@ -769,17 +963,17 @@ describe('Style.setState', () => {
         await style.once('style.load');
         const spys = [];
         spys.push(vi.spyOn(style, 'addLayer').mockImplementation((() => {}) as any));
-        spys.push(vi.spyOn(style, 'removeLayer').mockImplementation((() => {}) as any));
-        spys.push(vi.spyOn(style, 'setPaintProperty').mockImplementation((() => {}) as any));
-        spys.push(vi.spyOn(style, 'setLayoutProperty').mockImplementation((() => {}) as any));
-        spys.push(vi.spyOn(style, 'setFilter').mockImplementation((() => {}) as any));
-        spys.push(vi.spyOn(style, 'addSource').mockImplementation((() => {}) as any));
+        spys.push(vi.spyOn(style, 'removeLayer').mockImplementation((() => {})));
+        spys.push(vi.spyOn(style, 'setPaintProperty').mockImplementation((() => {})));
+        spys.push(vi.spyOn(style, 'setLayoutProperty').mockImplementation((() => {})));
+        spys.push(vi.spyOn(style, 'setFilter').mockImplementation((() => {})));
+        spys.push(vi.spyOn(style, 'addSource').mockImplementation((() => {})));
         spys.push(vi.spyOn(style, 'removeSource').mockImplementation((() => {}) as any));
-        spys.push(vi.spyOn(style, 'setGeoJSONSourceData').mockImplementation((() => {}) as any));
-        spys.push(vi.spyOn(style, 'setLayerZoomRange').mockImplementation((() => {}) as any));
-        spys.push(vi.spyOn(style, 'setLight').mockImplementation((() => {}) as any));
-        spys.push(vi.spyOn(style, 'setSky').mockImplementation((() => {}) as any));
-        spys.push(vi.spyOn(style, 'setGlobalState').mockImplementation((() => {}) as any));
+        spys.push(vi.spyOn(style, 'setGeoJSONSourceData').mockImplementation((() => {})));
+        spys.push(vi.spyOn(style, 'setLayerZoomRange').mockImplementation((() => {})));
+        spys.push(vi.spyOn(style, 'setLight').mockImplementation((() => {})));
+        spys.push(vi.spyOn(style, 'setSky').mockImplementation((() => {})));
+        spys.push(vi.spyOn(style, 'setGlobalState').mockImplementation((() => {})));
         const didChange = style.setState(createStyleJSON());
         expect(didChange).toBeFalsy();
         for (const spy of spys) {
@@ -822,21 +1016,21 @@ describe('Style.setState', () => {
         await style.once('style.load');
         const spys = [];
         spys.push(vi.spyOn(style, 'addLayer').mockImplementation((() => {}) as any));
-        spys.push(vi.spyOn(style, 'removeLayer').mockImplementation((() => {}) as any));
-        spys.push(vi.spyOn(style, 'setPaintProperty').mockImplementation((() => {}) as any));
-        spys.push(vi.spyOn(style, 'setLayoutProperty').mockImplementation((() => {}) as any));
-        spys.push(vi.spyOn(style, 'setFilter').mockImplementation((() => {}) as any));
-        spys.push(vi.spyOn(style, 'addSource').mockImplementation((() => {}) as any));
+        spys.push(vi.spyOn(style, 'removeLayer').mockImplementation((() => {})));
+        spys.push(vi.spyOn(style, 'setPaintProperty').mockImplementation((() => {})));
+        spys.push(vi.spyOn(style, 'setLayoutProperty').mockImplementation((() => {})));
+        spys.push(vi.spyOn(style, 'setFilter').mockImplementation((() => {})));
+        spys.push(vi.spyOn(style, 'addSource').mockImplementation((() => {})));
         spys.push(vi.spyOn(style, 'removeSource').mockImplementation((() => {}) as any));
-        spys.push(vi.spyOn(style, 'setLayerZoomRange').mockImplementation((() => {}) as any));
-        spys.push(vi.spyOn(style, 'setLight').mockImplementation((() => {}) as any));
-        spys.push(vi.spyOn(style, 'setGeoJSONSourceData').mockImplementation((() => {}) as any));
-        spys.push(vi.spyOn(style, 'setGlyphs').mockImplementation((() => {}) as any));
-        spys.push(vi.spyOn(style, 'setSprite').mockImplementation((() => {}) as any));
-        spys.push(vi.spyOn(style, 'setProjection').mockImplementation((() => {}) as any));
+        spys.push(vi.spyOn(style, 'setLayerZoomRange').mockImplementation((() => {})));
+        spys.push(vi.spyOn(style, 'setLight').mockImplementation((() => {})));
+        spys.push(vi.spyOn(style, 'setGeoJSONSourceData').mockImplementation((() => {})));
+        spys.push(vi.spyOn(style, 'setGlyphs').mockImplementation((() => {})));
+        spys.push(vi.spyOn(style, 'setSprite').mockImplementation((() => {})));
+        spys.push(vi.spyOn(style, 'setProjection').mockImplementation((() => {})));
         spys.push(vi.spyOn(style.map, 'setTerrain').mockImplementation((() => {}) as any));
-        spys.push(vi.spyOn(style, 'setSky').mockImplementation((() => {}) as any));
-        spys.push(vi.spyOn(style, 'setGlobalState').mockImplementation((() => {}) as any));
+        spys.push(vi.spyOn(style, 'setSky').mockImplementation((() => {})));
+        spys.push(vi.spyOn(style, 'setGlobalState').mockImplementation((() => {})));
 
         const newStyle = JSON.parse(JSON.stringify(styleJson)) as StyleSpecification;
         newStyle.state.accentColor.default = 'red';
@@ -903,7 +1097,7 @@ describe('Style.setState', () => {
         await style.once('style.load', spy);
 
         style.setState(newStyleJSON);
-        expect(spy).toHaveBeenCalledWith(expect.objectContaining({style: style, type: 'style.load'}));
+        expect(spy).toHaveBeenCalledWith(expect.objectContaining({style, type: 'style.load'}));
     });
 
     test('change transition doesn\'t change the style, but is considered a change', async () => {
@@ -914,19 +1108,19 @@ describe('Style.setState', () => {
         await style.once('style.load');
         const spys = [];
         spys.push(vi.spyOn(style, 'addLayer').mockImplementation((() => {}) as any));
-        spys.push(vi.spyOn(style, 'removeLayer').mockImplementation((() => {}) as any));
-        spys.push(vi.spyOn(style, 'setPaintProperty').mockImplementation((() => {}) as any));
-        spys.push(vi.spyOn(style, 'setLayoutProperty').mockImplementation((() => {}) as any));
-        spys.push(vi.spyOn(style, 'setFilter').mockImplementation((() => {}) as any));
-        spys.push(vi.spyOn(style, 'addSource').mockImplementation((() => {}) as any));
+        spys.push(vi.spyOn(style, 'removeLayer').mockImplementation((() => {})));
+        spys.push(vi.spyOn(style, 'setPaintProperty').mockImplementation((() => {})));
+        spys.push(vi.spyOn(style, 'setLayoutProperty').mockImplementation((() => {})));
+        spys.push(vi.spyOn(style, 'setFilter').mockImplementation((() => {})));
+        spys.push(vi.spyOn(style, 'addSource').mockImplementation((() => {})));
         spys.push(vi.spyOn(style, 'removeSource').mockImplementation((() => {}) as any));
-        spys.push(vi.spyOn(style, 'setLayerZoomRange').mockImplementation((() => {}) as any));
-        spys.push(vi.spyOn(style, 'setLight').mockImplementation((() => {}) as any));
-        spys.push(vi.spyOn(style, 'setGeoJSONSourceData').mockImplementation((() => {}) as any));
-        spys.push(vi.spyOn(style, 'setGlyphs').mockImplementation((() => {}) as any));
-        spys.push(vi.spyOn(style, 'setSprite').mockImplementation((() => {}) as any));
+        spys.push(vi.spyOn(style, 'setLayerZoomRange').mockImplementation((() => {})));
+        spys.push(vi.spyOn(style, 'setLight').mockImplementation((() => {})));
+        spys.push(vi.spyOn(style, 'setGeoJSONSourceData').mockImplementation((() => {})));
+        spys.push(vi.spyOn(style, 'setGlyphs').mockImplementation((() => {})));
+        spys.push(vi.spyOn(style, 'setSprite').mockImplementation((() => {})));
         spys.push(vi.spyOn(style.map, 'setTerrain').mockImplementation((() => {}) as any));
-        spys.push(vi.spyOn(style, 'setSky').mockImplementation((() => {}) as any));
+        spys.push(vi.spyOn(style, 'setSky').mockImplementation((() => {})));
 
         const newStyleJson = createStyleJSON();
         newStyleJson.transition = {duration: 5};
@@ -946,13 +1140,13 @@ describe('Style.setState', () => {
             type: 'raster',
             url: '/tilejson.json'
         };
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(initial);
         const promise = style.once('style.load');
         server.respond();
         await promise;
         const spyRemove = vi.spyOn(style, 'removeSource').mockImplementation((() => {}) as any);
-        const spyAdd = vi.spyOn(style, 'addSource').mockImplementation((() => {}) as any);
+        const spyAdd = vi.spyOn(style, 'addSource').mockImplementation((() => {}));
         style.setState(initial);
         expect(spyRemove).not.toHaveBeenCalled();
         expect(spyAdd).not.toHaveBeenCalled();
@@ -969,7 +1163,7 @@ describe('Style.setState', () => {
             }
         });
 
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(initialState);
         await style.once('style.load');
         const didChange = style.setState(nextState);
@@ -1004,7 +1198,7 @@ describe('Style.setState', () => {
             }
         });
 
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(initialState);
 
         await style.once('style.load');
@@ -1039,7 +1233,7 @@ describe('Style.setState', () => {
         });
 
         const nextState = createStyleJSON();
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(initialState);
 
         await style.once('style.load');
@@ -1064,7 +1258,7 @@ describe('Style.setState', () => {
     });
 
     test('Style.setState skips validateStyle when validate false', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         const styleSpec = createStyleJSON();
         style.loadJSON(styleSpec);
 
@@ -1078,16 +1272,43 @@ describe('Style.setState', () => {
 
         expect(didChange).toBeTruthy();
     });
+
+    test('setState does not crash when target style has no projection', async () => {
+        const style = createStyle();
+        const initialStyle = createStyleJSON({
+            projection: {type: 'globe'}
+        });
+        style.loadJSON(initialStyle);
+        await style.once('style.load');
+
+        const targetStyle = createStyleJSON();
+        expect(() => style.setState(targetStyle)).not.toThrow();
+    });
+
+    test('setState preserves serialized style when target has no projection', async () => {
+        const style = createStyle();
+        const initialStyle = createStyleJSON({
+            projection: {type: 'globe'}
+        });
+        style.loadJSON(initialStyle);
+        await style.once('style.load');
+
+        const targetStyle = createStyleJSON();
+        style.setState(targetStyle);
+
+        const serialized = style.serialize();
+        expect(serialized).not.toHaveProperty('projection');
+    });
 });
 
 describe('Style.addSource', () => {
     test('throw before loaded', () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         expect(() => style.addSource('source-id', createSource())).toThrow(/load/i);
     });
 
     test('throw if missing source type', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON());
 
         const source = createSource();
@@ -1107,7 +1328,7 @@ describe('Style.addSource', () => {
             style.addSource('source-id', source);
             style.update({} as EvaluationParameters);
         });
-        await dataPromise;
+        await expect(dataPromise).resolves.toBeDefined();
     });
 
     test('throws on duplicates', async () => {
@@ -1124,10 +1345,10 @@ describe('Style.addSource', () => {
     test('sets up source event forwarding', async () => {
         const promisesResolve = {} as any;
         const promises = [
-            new Promise((resolve) => { promisesResolve.error = resolve; }),
-            new Promise((resolve) => { promisesResolve.metadata = resolve; }),
-            new Promise((resolve) => { promisesResolve.content = resolve; }),
-            new Promise((resolve) => { promisesResolve.other = resolve; }),
+            new Promise((resolve) => promisesResolve.error = resolve),
+            new Promise((resolve) => promisesResolve.metadata = resolve),
+            new Promise((resolve) => promisesResolve.content = resolve),
+            new Promise((resolve) => promisesResolve.other = resolve),
         ];
 
         const style = createStyle();
@@ -1144,9 +1365,9 @@ describe('Style.addSource', () => {
             promisesResolve.error();
         });
         style.on('data', (e) => {
-            if (e.sourceDataType === 'metadata' && e.dataType === 'source') {
+            if (e.dataType === 'source' && e.sourceDataType === 'metadata') {
                 promisesResolve.metadata();
-            } else if (e.sourceDataType === 'content' && e.dataType === 'source') {
+            } else if (e.dataType === 'source' && e.sourceDataType === 'content') {
                 promisesResolve.content();
             } else {
                 promisesResolve.other();
@@ -1154,8 +1375,8 @@ describe('Style.addSource', () => {
         });
 
         style.addSource('source-id', source); // fires data twice
-        style.tileManagers['source-id'].fire(new Event('error'));
-        style.tileManagers['source-id'].fire(new Event('data'));
+        style.tileManagers['source-id'].fire(new ErrorEvent(new Error('test')));
+        style.tileManagers['source-id'].fire(new MapSourceDataEvent('data'));
 
         await expect(Promise.all(promises)).resolves.toBeDefined();
     });
@@ -1163,12 +1384,12 @@ describe('Style.addSource', () => {
 
 describe('Style.removeSource', () => {
     test('throw before loaded', () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         expect(() => style.removeSource('source-id')).toThrow(/load/i);
     });
 
     test('fires "data" event', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON());
         const source = createSource();
         const dataPromise = style.once('data');
@@ -1177,11 +1398,11 @@ describe('Style.removeSource', () => {
             style.removeSource('source-id');
             style.update({} as EvaluationParameters);
         });
-        await dataPromise;
+        await expect(dataPromise).resolves.toBeDefined();
     });
 
     test('clears tiles', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON({
             sources: {'source-id': createGeoJSONSource()}
         }));
@@ -1194,7 +1415,7 @@ describe('Style.removeSource', () => {
     });
 
     test('throws on non-existence', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON());
         await style.once('style.load');
         expect(() => {
@@ -1203,7 +1424,7 @@ describe('Style.removeSource', () => {
     });
 
     async function createStyleAndLoad(): Promise<Style> {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON({
             'sources': {
                 'mapLibre-source': createGeoJSONSource()
@@ -1225,8 +1446,8 @@ describe('Style.removeSource', () => {
         const promise =  style.once('error');
         style.removeSource('mapLibre-source');
         const event = await promise;
-        expect(event.error.message.includes('"mapLibre-source"')).toBeTruthy();
-        expect(event.error.message.includes('"mapLibre-layer"')).toBeTruthy();
+        expect(event.error.message).toContain('"mapLibre-source"');
+        expect(event.error.message).toContain('"mapLibre-layer"');
     });
 
     test('does not throw if source is not in use', async () => {
@@ -1238,7 +1459,7 @@ describe('Style.removeSource', () => {
     });
 
     test('tears down source event forwarding', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON());
         const source = createSource();
 
@@ -1251,16 +1472,16 @@ describe('Style.removeSource', () => {
         // Suppress error reporting
         tileManager.on('error', () => {});
 
-        style.on('data', () => { expect(false).toBeTruthy(); });
-        style.on('error', () => { expect(false).toBeTruthy(); });
-        tileManager.fire(new Event('data'));
-        tileManager.fire(new Event('error'));
+        style.on('data', () => expect(false).toBeTruthy());
+        style.on('error', () => expect(false).toBeTruthy());
+        tileManager.fire(new MapSourceDataEvent('data'));
+        tileManager.fire(new ErrorEvent(new Error('test')));
     });
 });
 
 describe('Style.setProjection', () => {
     test('does not mutate original input style JSON', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         const inputJson = createStyleJSON({projection: {type: 'mercator'}});
         const inputJsonString = JSON.stringify(inputJson);
         const inputProjection = inputJson.projection;
@@ -1276,7 +1497,7 @@ describe('Style.setProjection', () => {
 
 describe('Style.setSky', () => {
     test('does not mutate original input style JSON', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         const inputJson = createStyleJSON({sky: {'sky-color': 'fuchsia'}});
         const inputJsonString = JSON.stringify(inputJson);
         const inputSky = inputJson.sky;
@@ -1288,11 +1509,58 @@ describe('Style.setSky', () => {
         expect(inputJson.sky).toBe(inputSky);
         expect(inputJsonString).toEqual(JSON.stringify(inputJson));
     });
+
+    test('fires an error on the style when given an invalid property', async () => {
+        const style = new Style(getStubMap(), createMapStore());
+        style.loadJSON(createStyleJSON({sky: {'sky-color': 'red'}}));
+        await style.once('style.load');
+
+        const promise = style.once('error');
+        style.setSky({'sky-color': 'blue', 'not-a-sky-property': 1} as any);
+        const event = await promise;
+        expect(event.error.message).toContain('not-a-sky-property');
+    });
+
+    test('keeps the previous value from getSky() after a rejected setSky', async () => {
+        const style = new Style(getStubMap(), createMapStore());
+        style.loadJSON(createStyleJSON({sky: {'sky-color': 'red'}}));
+        await style.once('style.load');
+
+        style.on('error', () => {});
+        style.setSky({'sky-color': 'blue', 'not-a-sky-property': 1} as any);
+
+        expect(style.getSky()).toEqual({'sky-color': 'red'});
+    });
+});
+
+describe('Style.setLight', () => {
+    test('writes the light it applied to the stylesheet, so getStyle() reports it', async () => {
+        const style = new Style(getStubMap(), createMapStore());
+        style.loadJSON(createStyleJSON({light: {color: '#00ff00'}}));
+        await style.once('style.load');
+
+        style.setLight({color: '#ff0000'});
+
+        expect(style.getLight()).toEqual({color: '#ff0000'});
+        expect(style.serialize().light).toEqual({color: '#ff0000'});
+    });
+
+    test('leaves the stylesheet without a light when setLight is rejected', async () => {
+        const style = new Style(getStubMap(), createMapStore());
+        style.loadJSON(createStyleJSON());
+        await style.once('style.load');
+
+        style.light.on('error', () => {});
+        style.setLight({color: 'notacolor'});
+
+        expect(style.getLight()).toEqual({});
+        expect(style.serialize().light).toBeUndefined();
+    });
 });
 
 describe('Style.setGlyphs', () => {
     test('does not mutate original input style JSON', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         const inputJson = createStyleJSON({glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf'});
         const inputJsonString = JSON.stringify(inputJson);
         const inputGlyphs = inputJson.glyphs;
@@ -1306,7 +1574,7 @@ describe('Style.setGlyphs', () => {
     });
 
     test('allows glyphs to be unset via null and undefined', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON());
         await style.once('style.load');
         style.update({zoom: 1} as EvaluationParameters);
@@ -1331,14 +1599,80 @@ describe('Style.setGlyphs', () => {
     });
 });
 
+describe('Style.setFontFaces', () => {
+    const fontFaces = {
+        'Noto Sans Regular': [{url: 'https://example.com/khmer.ttf', 'unicode-range': ['U+1780-17FF']}]
+    };
+
+    test('applies the font faces a loading style declares', async () => {
+        const style = new Style(getStubMap(), createMapStore());
+        const setFontFaces = vi.spyOn(style.glyphManager, 'setFontFaces');
+        style.loadJSON(createStyleJSON({'font-faces': fontFaces} as any));
+        await style.once('style.load');
+
+        expect(setFontFaces).toHaveBeenCalledWith(fontFaces);
+        expect(style.getFontFaces()).toEqual(fontFaces);
+    });
+
+    test('reports no font faces when the style declares none', async () => {
+        const style = new Style(getStubMap(), createMapStore());
+        style.loadJSON(createStyleJSON());
+        await style.once('style.load');
+
+        expect(style.getFontFaces()).toBeNull();
+    });
+
+    test('hands the new font faces to the glyph manager', async () => {
+        const style = new Style(getStubMap(), createMapStore());
+        style.loadJSON(createStyleJSON());
+        await style.once('style.load');
+        const setFontFaces = vi.spyOn(style.glyphManager, 'setFontFaces');
+
+        style.setFontFaces(fontFaces);
+
+        expect(setFontFaces).toHaveBeenCalledWith(fontFaces);
+        expect(style.getFontFaces()).toEqual(fontFaces);
+    });
+
+    test('allows font faces to be unset via null and undefined', async () => {
+        const style = new Style(getStubMap(), createMapStore());
+        style.loadJSON(createStyleJSON({'font-faces': fontFaces} as any));
+        await style.once('style.load');
+
+        style.setFontFaces(null);
+        expect(style.getFontFaces()).toBeNull();
+
+        style.setFontFaces(fontFaces);
+        expect(style.getFontFaces()).toEqual(fontFaces);
+
+        style.setFontFaces(undefined);
+        expect(style.getFontFaces()).toBeNull();
+    });
+
+    test('round-trips through serialize, so setState can diff them', async () => {
+        const style = new Style(getStubMap(), createMapStore());
+        style.loadJSON(createStyleJSON({'font-faces': fontFaces} as any));
+        await style.once('style.load');
+
+        expect(style.serialize()['font-faces']).toEqual(fontFaces);
+
+        const nextFontFaces = {'Noto Sans Regular': 'https://example.com/noto.ttf'};
+        expect(style.setState(createStyleJSON({'font-faces': nextFontFaces} as any))).toBe(true);
+        expect(style.getFontFaces()).toEqual(nextFontFaces);
+
+        expect(style.setState(createStyleJSON())).toBe(true);
+        expect(style.getFontFaces()).toBeNull();
+    });
+});
+
 describe('Style.addSprite', () => {
     test('throw before loaded', () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         expect(() => style.addSprite('test', 'https://example.com/sprite')).toThrow(/load/i);
     });
 
     test('validates input and fires an error if there\'s already an existing sprite with the same id', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON());
         await style.once('style.load');
         const promise = style.once('error');
@@ -1349,7 +1683,7 @@ describe('Style.addSprite', () => {
     });
 
     test('adds a new sprite to the stylesheet when there\'s no sprite at all', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON());
         await style.once('style.load');
         style.addSprite('test', 'https://example.com/sprite');
@@ -1357,7 +1691,7 @@ describe('Style.addSprite', () => {
     });
 
     test('adds a new sprite to the stylesheet when there\'s a stringy sprite existing', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON({sprite: 'https://example.com/default'}));
         await style.once('style.load');
         style.addSprite('test', 'https://example.com/sprite');
@@ -1368,7 +1702,7 @@ describe('Style.addSprite', () => {
     });
 
     test('adds a new sprite to the stylesheet when there\'s an array-sprite existing', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON({sprite: [{id: 'default', url: 'https://example.com/default'}]}));
         await style.once('style.load');
         style.addSprite('test', 'https://example.com/sprite');
@@ -1379,7 +1713,7 @@ describe('Style.addSprite', () => {
     });
 
     test('does not mutate original input style JSON', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         const inputJson = createStyleJSON({sprite: [{id: '0', url: 'https://example.com/sprite-0'}]});
         const inputJsonString = JSON.stringify(inputJson);
         const inputSprite = inputJson.sprite;
@@ -1393,7 +1727,7 @@ describe('Style.addSprite', () => {
     });
 
     test('does not throw if request is pending when removed', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON());
         await style.once('style.load');
 
@@ -1401,6 +1735,7 @@ describe('Style.addSprite', () => {
         style.on('error', errorHandler);
 
         style.addSprite('test', 'https://example.com/sprite');
+        await sleep(0);
         style._remove();
 
         await waitForEvent(style, 'data', (event) => event.dataType === 'style');
@@ -1411,12 +1746,12 @@ describe('Style.addSprite', () => {
 
 describe('Style.removeSprite', () => {
     test('throw before loaded', () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         expect(() => style.removeSprite('test')).toThrow(/load/i);
     });
 
     test('fires an error when trying to delete an non-existing sprite (sprite: undefined)', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON());
         await style.once('style.load');
         const errorPromise = style.once('error');
@@ -1426,7 +1761,7 @@ describe('Style.removeSprite', () => {
     });
 
     test('fires an error when trying to delete an non-existing sprite (sprite: single url)', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON({sprite: 'https://example.com/sprite'}));
         await style.once('style.load');
         const errorPromise = style.once('error');
@@ -1437,7 +1772,7 @@ describe('Style.removeSprite', () => {
     });
 
     test('fires an error when trying to delete an non-existing sprite (sprite: array)', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON({sprite: [{id: 'default', url: 'https://example.com/sprite'}]}));
         await style.once('style.load');
         const errorPromise = style.once('error');
@@ -1449,7 +1784,7 @@ describe('Style.removeSprite', () => {
     });
 
     test('removes the sprite when it\'s a single URL', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON({sprite: 'https://example.com/test'}));
         await style.once('style.load');
         style.removeSprite('default');
@@ -1457,7 +1792,7 @@ describe('Style.removeSprite', () => {
     });
 
     test('removes the sprite when it\'s an array', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON([{id: 'default', url: 'https://example.com/sprite'}]));
         await style.once('style.load');
         style.removeSprite('default');
@@ -1465,7 +1800,7 @@ describe('Style.removeSprite', () => {
     });
 
     test('does not mutate original input style JSON', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         const inputJson = createStyleJSON({sprite: 'https://example.com/sprite'});
         const inputJsonString = JSON.stringify(inputJson);
         const inputSprite = inputJson.sprite;
@@ -1481,7 +1816,7 @@ describe('Style.removeSprite', () => {
 
 describe('Style.setSprite', () => {
     test('does not mutate original input style JSON', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         const inputJson = createStyleJSON({sprite: [{id: '0', url: 'https://example.com/sprite-0'}]});
         const inputJsonString = JSON.stringify(inputJson);
         const inputSprite = inputJson.sprite;
@@ -1496,12 +1831,13 @@ describe('Style.setSprite', () => {
 
     test('throws when error loading sprite', async () => {
         server.respondWith('https://example.com/sprite', [404, {}, '']);
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON());
         await style.once('style.load');
 
         const errorPromise = style.once('error');
         style.setSprite('https://example.com/sprite');
+        await sleep(0);
         server.respond();
 
         const {error} = await errorPromise;
@@ -1509,16 +1845,78 @@ describe('Style.setSprite', () => {
     });
 });
 
+describe('Style._loadSprite', () => {
+    const FIRST_SPRITE_URL = 'http://example.com/sprite1';
+    const SECOND_SPRITE_URL = 'http://example.com/sprite2';
+
+    const spriteJSON = (...imageIds: string[]) => JSON.stringify(
+        Object.fromEntries(imageIds.map(id => [id, {width: 1, height: 1, x: 0, y: 0, pixelRatio: 1}]))
+    );
+
+    /** Loads a sprite through `setSprite` and resolves once it has been applied to the image manager */
+    function loadSprite(style: Style, url: string): Promise<void> {
+        return new Promise((resolve, reject) => {
+            style.setSprite(url, {}, (err) => err ? reject(err) : resolve());
+            sleep(0).then(() => server.respond());
+        });
+    }
+
+    async function createLoadedStyle(): Promise<Style> {
+        const style = new Style(getStubMap(), createMapStore());
+        style.loadJSON(createStyleJSON());
+        await style.once('style.load');
+        return style;
+    }
+
+    beforeEach(() => {
+        vi.spyOn(browser, 'getImageData');
+        server.respondWith('GET', /sprite\d\.png$/, new ArrayBuffer(8) as any);
+        server.respondWith('GET', `${FIRST_SPRITE_URL}.json`, spriteJSON('sharedImage', 'firstSpriteOnlyImage'));
+        server.respondWith('GET', `${SECOND_SPRITE_URL}.json`, spriteJSON('sharedImage', 'secondSpriteOnlyImage'));
+    });
+
+    test('removes the images of the previous sprite that are absent from the new one', async () => {
+        const style = await createLoadedStyle();
+
+        await loadSprite(style, FIRST_SPRITE_URL);
+        expect(style.imageManager.listImages().sort()).toEqual(['firstSpriteOnlyImage', 'sharedImage']);
+
+        await loadSprite(style, SECOND_SPRITE_URL);
+        expect(style.imageManager.listImages().sort()).toEqual(['secondSpriteOnlyImage', 'sharedImage']);
+    });
+
+    test('leaves no image behind when the sprite is unset after having been replaced', async () => {
+        const style = await createLoadedStyle();
+        await loadSprite(style, FIRST_SPRITE_URL);
+        await loadSprite(style, SECOND_SPRITE_URL);
+
+        style.setSprite(undefined);
+
+        expect(style.imageManager.listImages()).toEqual([]);
+    });
+
+    test('only marks the images shared with the previous sprite as updated, so that returning to a sprite does not accumulate per-frame patching work', async () => {
+        const style = await createLoadedStyle();
+        await loadSprite(style, FIRST_SPRITE_URL);
+        const updateVersionAfterFirstLoad = style.imageManager.updateVersion;
+
+        await loadSprite(style, SECOND_SPRITE_URL);
+        await loadSprite(style, FIRST_SPRITE_URL);
+
+        expect(style.imageManager.updateVersion - updateVersionAfterFirstLoad).toBe(2);
+    });
+});
+
 describe('Style.setGeoJSONSourceData', () => {
     const geoJSON = {type: 'FeatureCollection', features: []} as GeoJSON.GeoJSON;
 
     test('throws before loaded', () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         expect(() => style.setGeoJSONSourceData('source-id', geoJSON)).toThrow(/load/i);
     });
 
     test('throws on non-existence', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON());
         await style.once('style.load');
         expect(() => style.setGeoJSONSourceData('source-id', geoJSON)).toThrow(/There is no source with this ID/);
@@ -1527,11 +1925,12 @@ describe('Style.setGeoJSONSourceData', () => {
 
 describe('Style.setGlobalState', () => {
     test('throws before loaded', () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         expect(() => style.setGlobalState({})).toThrow(/load/i);
     });
+
     test('sets global state', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON());
         await style.once('style.load');
         style.setGlobalState({accentColor: {default: 'yellow'}});
@@ -1539,7 +1938,7 @@ describe('Style.setGlobalState', () => {
     });
 
     test('reloads sources when state property is used in filter property', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON({
             sources: {
                 'circle-source-id': createGeoJSONSource(),
@@ -1575,7 +1974,7 @@ describe('Style.setGlobalState', () => {
     });
 
     test('reloads sources when state property is used in layout property', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON({
             sources: {
                 'line-source-id': createGeoJSONSource()
@@ -1601,7 +2000,7 @@ describe('Style.setGlobalState', () => {
     });
 
     test('reloads sources when a new state property is used in a paint property that affects layout', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON({
             sources: {
                 'circle-source-id': createGeoJSONSource(),
@@ -1630,7 +2029,7 @@ describe('Style.setGlobalState', () => {
     });
 
     test('does not reload sources when state property is set to the same value as current one', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON({
             state: {
                 'showCircles': {
@@ -1661,7 +2060,7 @@ describe('Style.setGlobalState', () => {
     });
 
     test('does not reload sources when new state property is used in paint property', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON({
             sources: {
                 'circle-source-id': createGeoJSONSource(),
@@ -1690,7 +2089,7 @@ describe('Style.setGlobalState', () => {
     });
 
     test('does not reload sources when a new state property is used in a paint property while state property used in filter is unchanged', async() => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON({
             sources: {
                 'circle-source-id': createGeoJSONSource()
@@ -1719,7 +2118,7 @@ describe('Style.setGlobalState', () => {
     });
 
     test('does not reload sources when new state property is used in paint property while state property used in layout is unchanged', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON({
             sources: {
                 'line-source-id': createGeoJSONSource()
@@ -1749,14 +2148,107 @@ describe('Style.setGlobalState', () => {
     });
 });
 
+describe('a global state change transitions what reads it, issue #8395', () => {
+    test('a paint property runs from the value the state had to the new one', async () => {
+        const style = createStyle();
+        style.loadJSON(createStyleJSON({
+            state: {opacity: {default: 0.2}},
+            layers: [{id: 'background', type: 'background', paint: {'background-opacity': ['global-state', 'opacity']}}]
+        }));
+        await style.once('style.load');
+        const transition = {duration: 300, delay: 0};
+        style.update(new EvaluationParameters(0, {now: 0, transition}));
+
+        style.setGlobalStateProperty('opacity', 1);
+        style.update(new EvaluationParameters(0, {now: 0, transition}));
+        expect((style.getLayer('background') as BackgroundStyleLayer).paint.get('background-opacity')).toBe(0.2);
+
+        style.update(new EvaluationParameters(0, {now: 150, transition}));
+        expect((style.getLayer('background') as BackgroundStyleLayer).paint.get('background-opacity')).toBeCloseTo(0.6);
+        expect(style.hasTransitions()).toBe(true);
+
+        style.update(new EvaluationParameters(0, {now: 301, transition}));
+        expect((style.getLayer('background') as BackgroundStyleLayer).paint.get('background-opacity')).toBe(1);
+        expect(style.hasTransitions()).toBe(false);
+    });
+
+    test('a state change mid-transition continues exactly as setting the value would', async () => {
+        const style = createStyle();
+        style.loadJSON(createStyleJSON({
+            state: {opacity: {default: 0.2}},
+            layers: [
+                {id: 'state', type: 'background', paint: {'background-opacity': ['global-state', 'opacity']}},
+                {id: 'plain', type: 'background', paint: {'background-opacity': 0.2}}
+            ]
+        }));
+        await style.once('style.load');
+        const transition = {duration: 300, delay: 0};
+        style.update(new EvaluationParameters(0, {now: 0, transition}));
+
+        style.setGlobalStateProperty('opacity', 1);
+        style.setPaintProperty('plain', 'background-opacity', 1);
+        style.update(new EvaluationParameters(0, {now: 0, transition}));
+        style.update(new EvaluationParameters(0, {now: 150, transition}));
+        style.setGlobalStateProperty('opacity', 0.4);
+        style.setPaintProperty('plain', 'background-opacity', 0.4);
+
+        style.update(new EvaluationParameters(0, {now: 150, transition}));
+        expect((style.getLayer('state') as BackgroundStyleLayer).paint.get('background-opacity'))
+            .toBe((style.getLayer('plain') as BackgroundStyleLayer).paint.get('background-opacity'));
+        style.update(new EvaluationParameters(0, {now: 300, transition}));
+        expect((style.getLayer('state') as BackgroundStyleLayer).paint.get('background-opacity'))
+            .toBe((style.getLayer('plain') as BackgroundStyleLayer).paint.get('background-opacity'));
+
+        style.update(new EvaluationParameters(0, {now: 451, transition}));
+        expect((style.getLayer('state') as BackgroundStyleLayer).paint.get('background-opacity')).toBe(0.4);
+        expect(style.hasTransitions()).toBe(false);
+    });
+
+    test('changes made before a frame run from the value on screen', async () => {
+        const style = createStyle();
+        style.loadJSON(createStyleJSON({
+            state: {opacity: {default: 0.2}},
+            layers: [{id: 'background', type: 'background', paint: {'background-opacity': ['global-state', 'opacity']}}]
+        }));
+        await style.once('style.load');
+        const transition = {duration: 300, delay: 0};
+        style.update(new EvaluationParameters(0, {now: 0, transition}));
+
+        style.setGlobalStateProperty('opacity', 0.5);
+        style.setGlobalStateProperty('opacity', 1);
+        style.update(new EvaluationParameters(0, {now: 0, transition}));
+        style.update(new EvaluationParameters(0, {now: 150, transition}));
+
+        expect((style.getLayer('background') as BackgroundStyleLayer).paint.get('background-opacity')).toBeCloseTo(0.6);
+    });
+
+    test('a running transition keeps its start when the state its prior value reads changes', async () => {
+        const style = createStyle();
+        style.loadJSON(createStyleJSON({
+            state: {opacity: {default: 0.2}},
+            layers: [{id: 'background', type: 'background', paint: {'background-opacity': ['global-state', 'opacity']}}]
+        }));
+        await style.once('style.load');
+        const transition = {duration: 300, delay: 0};
+        style.update(new EvaluationParameters(0, {now: 0, transition}));
+
+        style.setPaintProperty('background', 'background-opacity', 1);
+        style.update(new EvaluationParameters(0, {now: 0, transition}));
+        style.setGlobalStateProperty('opacity', 0);
+
+        style.update(new EvaluationParameters(0, {now: 150, transition}));
+        expect((style.getLayer('background') as BackgroundStyleLayer).paint.get('background-opacity')).toBeCloseTo(0.6);
+    });
+});
+
 describe('Style.setGlobalStateProperty', () => {
     test('throws before loaded', () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         expect(() => style.setGlobalStateProperty('accentColor', 'yellow')).toThrow(/load/i);
     });
 
     test('sets property', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON());
 
         await style.once('style.load');
@@ -1767,7 +2259,7 @@ describe('Style.setGlobalStateProperty', () => {
     });
 
     test('sets property to default value when called with null', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON({
             state: {
                 'accentColor': {
@@ -1785,7 +2277,7 @@ describe('Style.setGlobalStateProperty', () => {
     });
 
     test('reloads sources when state property is used in filter property', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON({
             sources: {
                 'circle-1-source-id': createGeoJSONSource(),
@@ -1838,7 +2330,7 @@ describe('Style.setGlobalStateProperty', () => {
     });
 
     test('reloads sources when state property is used in layout property', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON({
             sources: {
                 'line-1-source-id': createGeoJSONSource(),
@@ -1895,7 +2387,7 @@ describe('Style.setGlobalStateProperty', () => {
     });
 
     test('reloads sources when state property is used in a paint property that affects layout', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON({
             sources: {
                 'circle-source-id': createGeoJSONSource()
@@ -1923,7 +2415,7 @@ describe('Style.setGlobalStateProperty', () => {
     });
 
     test('reloads sources when state property is used in visibility', async() => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON({
             sources: {
                 'circle-source-id': createGeoJSONSource()
@@ -1951,7 +2443,7 @@ describe('Style.setGlobalStateProperty', () => {
     });
 
     test('does not reload sources when state property is set to the same value as current one', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON({
             state: {
                 'showCircle': {
@@ -1983,7 +2475,7 @@ describe('Style.setGlobalStateProperty', () => {
     });
 
     test('does not reload sources when state property is only used in paint properties', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON({
             sources: {
                 'circle-source-id': createGeoJSONSource()
@@ -2011,7 +2503,7 @@ describe('Style.setGlobalStateProperty', () => {
     });
 
     test('does not reload sources when state property is used in paint property while a different state property used in filter is unchanged', async() => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON({
             sources: {
                 'circle-source-id': createGeoJSONSource()
@@ -2040,7 +2532,7 @@ describe('Style.setGlobalStateProperty', () => {
     });
 
     test('does not reload sources when state property is used in paint property while a different state property used in layout is unchanged', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON({
             sources: {
                 'line-source-id': createGeoJSONSource()
@@ -2072,12 +2564,26 @@ describe('Style.setGlobalStateProperty', () => {
 
 describe('Style.addLayer', () => {
     test('throw before loaded', () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         expect(() => style.addLayer({id: 'background', type: 'background'})).toThrow(/load/i);
     });
 
+    test('fires an error and does not add a custom layer without a render method', async () => {
+        const style = new Style(getStubMap(), createMapStore());
+        style.loadJSON(createStyleJSON());
+        await style.once('style.load');
+        const errorSpy = vi.fn();
+        style.on('error', errorSpy);
+
+        style.addLayer({id: 'custom', type: 'custom'} as any);
+
+        expect(errorSpy).toHaveBeenCalledTimes(1);
+        expect(errorSpy.mock.calls[0][0].error.message).toBe('layers.custom: missing required method "render"');
+        expect(style.getLayer('custom')).toBeUndefined();
+    });
+
     test('sets up layer event forwarding', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON());
 
         const errorPromise = style.once('error');
@@ -2088,14 +2594,14 @@ describe('Style.addLayer', () => {
             type: 'background'
         });
 
-        style._layers.background.fire(new Event('error', {mapLibre: true}));
+        style._layers.background.fire(new ErrorEvent(new Error('test'), {mapLibre: true}));
 
         const e = await errorPromise;
-        expect(e.layer).toEqual({id: 'background'});
-        expect(e.mapLibre).toBeTruthy();
+        expect((e as any).layer).toEqual({id: 'background'});
+        expect((e as any).mapLibre).toBeTruthy();
     });
 
-    test('throws on non-existant vector source layer', async () => {
+    test('throws on non-existent vector source layer', async () => {
         const style = createStyle();
         style.loadJSON(createStyleJSON({
             sources: {
@@ -2119,13 +2625,13 @@ describe('Style.addLayer', () => {
         const err = event.error;
 
         expect(err).toBeTruthy();
-        expect(err.toString().indexOf('-source-layer-') !== -1).toBeTruthy();
-        expect(err.toString().indexOf('-source-id-') !== -1).toBeTruthy();
-        expect(err.toString().indexOf('-layer-id-') !== -1).toBeTruthy();
+        expect(err.toString()).toContain('-source-layer-');
+        expect(err.toString()).toContain('-source-id-');
+        expect(err.toString()).toContain('-layer-id-');
     });
 
     test('emits error on invalid layer', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON());
         await style.once('style.load');
         const errorPromise = style.once('error');
@@ -2143,7 +2649,7 @@ describe('Style.addLayer', () => {
     });
 
     test('#4040 does not mutate source property when provided inline', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON());
         await style.once('style.load');
         const source = {
@@ -2158,16 +2664,30 @@ describe('Style.addLayer', () => {
         expect((layer as any).source).toEqual(source);
     });
 
+    test('adds a layer whose inline source holds a canvas element', async () => {
+        const style = new Style(getStubMap(), createMapStore());
+        style.loadJSON(createStyleJSON());
+        await style.once('style.load');
+        const canvas = window.document.createElement('canvas');
+
+        style.addLayer({
+            id: 'canvas',
+            type: 'raster',
+            source: {type: 'canvas', canvas, animate: false, coordinates: [[-10, 10], [10, 10], [10, -10], [-10, -10]]} as any
+        });
+
+        expect(style.getLayer('canvas').source).toBe('canvas');
+        expect((style.getSource('canvas') as CanvasSource).getCanvas()).toBe(canvas);
+    });
+
     test('reloads source', async () => {
         const style = createStyle();
-        style.loadJSON(extend(createStyleJSON(), {
-            'sources': {
-                'mapLibre': {
-                    'type': 'vector',
-                    'tiles': []
-                }
+        style.loadJSON({...createStyleJSON(), 'sources': {
+            'mapLibre': {
+                'type': 'vector',
+                'tiles': []
             }
-        }));
+        }});
         const layer = {
             'id': 'symbol',
             'type': 'symbol',
@@ -2187,21 +2707,19 @@ describe('Style.addLayer', () => {
 
     test('#3895 reloads source (instead of clearing) if adding this layer with the same type, immediately after removing it', async () => {
         const style = createStyle();
-        style.loadJSON(extend(createStyleJSON(), {
-            'sources': {
-                'mapLibre': {
-                    'type': 'vector',
-                    'tiles': []
-                }
-            },
-            layers: [{
-                'id': 'my-layer',
-                'type': 'symbol',
-                'source': 'mapLibre',
-                'source-layer': 'libremap',
-                'filter': ['==', 'id', 0]
-            }]
-        }));
+        style.loadJSON({...createStyleJSON(), 'sources': {
+            'mapLibre': {
+                'type': 'vector',
+                'tiles': []
+            }
+        },
+        layers: [{
+            'id': 'my-layer',
+            'type': 'symbol',
+            'source': 'mapLibre',
+            'source-layer': 'libremap',
+            'filter': ['==', 'id', 0]
+        }]});
 
         const layer = {
             'id': 'my-layer',
@@ -2213,7 +2731,7 @@ describe('Style.addLayer', () => {
         await waitForEvent(style, 'data', (e) => e.dataType === 'source' && e.sourceDataType === 'content');
         const spy = vi.fn();
         style.tileManagers['mapLibre'].reload = spy;
-        style.tileManagers['mapLibre'].clearTiles =  () => { throw new Error('test failed'); };
+        style.tileManagers['mapLibre'].clearTiles = () => { throw new Error('test failed'); };
         style.removeLayer('my-layer');
         style.addLayer(layer);
         style.update({} as EvaluationParameters);
@@ -2222,21 +2740,19 @@ describe('Style.addLayer', () => {
 
     test('clears source (instead of reloading) if adding this layer with a different type, immediately after removing it', async () => {
         const style = createStyle();
-        style.loadJSON(extend(createStyleJSON(), {
-            'sources': {
-                'mapLibre': {
-                    'type': 'vector',
-                    'tiles': []
-                }
-            },
-            layers: [{
-                'id': 'my-layer',
-                'type': 'symbol',
-                'source': 'mapLibre',
-                'source-layer': 'libremap',
-                'filter': ['==', 'id', 0]
-            }]
-        }));
+        style.loadJSON({...createStyleJSON(), 'sources': {
+            'mapLibre': {
+                'type': 'vector',
+                'tiles': []
+            }
+        },
+        layers: [{
+            'id': 'my-layer',
+            'type': 'symbol',
+            'source': 'mapLibre',
+            'source-layer': 'libremap',
+            'filter': ['==', 'id', 0]
+        }]});
 
         const layer = {
             'id': 'my-layer',
@@ -2255,7 +2771,7 @@ describe('Style.addLayer', () => {
     });
 
     test('fires "data" event', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON());
         const layer = {id: 'background', type: 'background'} as LayerSpecification;
 
@@ -2265,11 +2781,11 @@ describe('Style.addLayer', () => {
             style.addLayer(layer);
             style.update({} as EvaluationParameters);
         });
-        await dataPromise;
+        await expect(dataPromise).resolves.toBeDefined();
     });
 
     test('emits error on duplicates', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON());
         const layer = {id: 'background', type: 'background'} as LayerSpecification;
 
@@ -2282,7 +2798,7 @@ describe('Style.addLayer', () => {
     });
 
     test('adds to the end by default', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON({
             layers: [{
                 id: 'a',
@@ -2300,7 +2816,7 @@ describe('Style.addLayer', () => {
     });
 
     test('adds before the given layer', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON({
             layers: [{
                 id: 'a',
@@ -2318,7 +2834,7 @@ describe('Style.addLayer', () => {
     });
 
     test('fire error if before layer does not exist', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON({
             layers: [{
                 id: 'a',
@@ -2337,16 +2853,14 @@ describe('Style.addLayer', () => {
         expect(error.message).toMatch(/Cannot add layer "c" before non-existing layer "z"./);
     });
 
-    test('fires an error on non-existant source layer', async () => {
-        const style = new Style(getStubMap());
-        style.loadJSON(extend(createStyleJSON(), {
-            sources: {
-                dummy: {
-                    type: 'geojson',
-                    data: {type: 'FeatureCollection', features: []}
-                }
+    test('fires an error on non-existent source layer', async () => {
+        const style = new Style(getStubMap(), createMapStore());
+        style.loadJSON({...createStyleJSON(), sources: {
+            dummy: {
+                type: 'geojson',
+                data: {type: 'FeatureCollection', features: []}
             }
-        }));
+        }});
 
         const layer = {
             id: 'dummy',
@@ -2366,12 +2880,12 @@ describe('Style.addLayer', () => {
 
 describe('Style.removeLayer', () => {
     test('throw before loaded', () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         expect(() => style.removeLayer('background')).toThrow(/load/i);
     });
 
     test('fires "data" event', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON());
         const layer = {id: 'background', type: 'background'} as LayerSpecification;
 
@@ -2383,11 +2897,11 @@ describe('Style.removeLayer', () => {
             style.update({} as EvaluationParameters);
         });
 
-        await dataPromise;
+        await expect(dataPromise).resolves.toBeDefined();
     });
 
     test('tears down layer event forwarding', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON({
             layers: [{
                 id: 'background',
@@ -2395,9 +2909,8 @@ describe('Style.removeLayer', () => {
             }]
         }));
 
-        style.on('error', () => {
-            throw new Error('test failed');
-        });
+        const styleErrorListener = vi.fn();
+        style.on('error', styleErrorListener);
 
         await style.once('style.load');
         const layer = style._layers.background;
@@ -2406,11 +2919,13 @@ describe('Style.removeLayer', () => {
         // Bind a listener to prevent fallback Evented error reporting.
         layer.on('error', () => {});
 
-        layer.fire(new Event('error', {mapLibre: true}));
+        layer.fire(new ErrorEvent(new Error('test'), {mapLibre: true}));
+
+        expect(styleErrorListener).not.toHaveBeenCalled();
     });
 
     test('fires an error on non-existence', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON());
 
         await style.once('style.load');
@@ -2421,7 +2936,7 @@ describe('Style.removeLayer', () => {
     });
 
     test('removes from the order', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON({
             layers: [{
                 id: 'a',
@@ -2438,7 +2953,7 @@ describe('Style.removeLayer', () => {
     });
 
     test('does not remove dereffed layers', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON({
             layers: [{
                 id: 'a',
@@ -2458,12 +2973,12 @@ describe('Style.removeLayer', () => {
 
 describe('Style.moveLayer', () => {
     test('throw before loaded', () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         expect(() => style.moveLayer('background')).toThrow(/load/i);
     });
 
     test('fires "data" event', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON());
         const layer = {id: 'background', type: 'background'} as LayerSpecification;
 
@@ -2473,11 +2988,11 @@ describe('Style.moveLayer', () => {
             style.moveLayer('background');
             style.update({} as EvaluationParameters);
         });
-        await dataPromise;
+        await expect(dataPromise).resolves.toBeDefined();
     });
 
     test('fires an error on non-existence', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON());
 
         await style.once('style.load');
@@ -2488,7 +3003,7 @@ describe('Style.moveLayer', () => {
     });
 
     test('changes the order', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON({
             layers: [
                 {id: 'a', type: 'background'},
@@ -2503,7 +3018,7 @@ describe('Style.moveLayer', () => {
     });
 
     test('moves to existing location', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON({
             layers: [
                 {id: 'a', type: 'background'},
@@ -2516,32 +3031,49 @@ describe('Style.moveLayer', () => {
         style.moveLayer('b', 'b');
         expect(style._order).toEqual(['a', 'b', 'c']);
     });
+
+    test('keeps the order when the before layer does not exist', async () => {
+        const style = new Style(getStubMap(), createMapStore());
+        style.loadJSON(createStyleJSON({
+            layers: [
+                {id: 'a', type: 'background'},
+                {id: 'b', type: 'background'}
+            ]
+        }));
+
+        await style.once('style.load');
+        const promise = style.once('error');
+        style.moveLayer('a', 'c');
+        const {error} = await promise;
+        expect(error.message).toMatch(/Cannot move layer "a" before non-existing layer "c"/);
+        expect(style.getLayersOrder()).toEqual(['a', 'b']);
+
+        style.removeLayer('a');
+        expect(style.getLayersOrder()).toEqual(['b']);
+    });
 });
 
 describe('Style.setPaintProperty', () => {
     test('#4738 postpones source reload until layers have been broadcast to workers', async () => {
-        const style = new Style(getStubMap());
-        style.loadJSON(extend(createStyleJSON(), {
-            'sources': {
-                'geojson': {
-                    'type': 'geojson',
-                    'data': {'type': 'FeatureCollection', 'features': []}
-                }
-            },
-            'layers': [
-                {
-                    'id': 'circle',
-                    'type': 'circle',
-                    'source': 'geojson'
-                }
-            ]
-        }));
+        const style = new Style(getStubMap(), createMapStore());
+        style.loadJSON({...createStyleJSON(), 'sources': {
+            'geojson': {
+                'type': 'geojson',
+                'data': {'type': 'FeatureCollection', 'features': []}
+            }
+        },
+        'layers': [
+            {
+                'id': 'circle',
+                'type': 'circle',
+                'source': 'geojson'
+            }
+        ]});
 
-        const tr = new MercatorTransform();
-        tr.resize(512, 512);
+        const {projectedCamera} = createTestCamera({width: 512, height: 512});
 
         await style.once('style.load');
-        style.update({zoom: tr.zoom} as EvaluationParameters);
+        style.update({zoom: projectedCamera.zoom} as EvaluationParameters);
         const tileManager = style.tileManagers['geojson'];
         const source = style.getSource('geojson') as GeoJSONSource;
 
@@ -2559,7 +3091,7 @@ describe('Style.setPaintProperty', () => {
     });
 
     test('#5802 clones the input', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON({
             'version': 8,
             'sources': {},
@@ -2572,7 +3104,7 @@ describe('Style.setPaintProperty', () => {
         });
 
         await style.once('style.load');
-        const value = {stops: [[0, 'red'], [10, 'blue']]};
+        const value: CameraFunctionSpecification<string> = {type: 'exponential', stops: [[0, 'red'], [10, 'blue']]};
         style.setPaintProperty('background', 'background-color', value);
         expect(style.getPaintProperty('background', 'background-color')).not.toBe(value);
         expect(style._changed).toBeTruthy();
@@ -2586,7 +3118,7 @@ describe('Style.setPaintProperty', () => {
     });
 
     test('respects validate option', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON({
             'version': 8,
             'sources': {},
@@ -2599,25 +3131,21 @@ describe('Style.setPaintProperty', () => {
         });
 
         await style.once('style.load');
-        const backgroundLayer = style.getLayer('background');
-        const validate = vi.spyOn(backgroundLayer, '_validate');
 
         style.setPaintProperty('background', 'background-color', 'notacolor', {validate: false});
-        expect(validate.mock.calls[0][4]).toEqual({validate: false});
         expect(mockConsoleError).not.toHaveBeenCalled();
+        expect(style.getPaintProperty('background', 'background-color')).toBe('notacolor');
 
         expect(style._changed).toBeTruthy();
         style.update({} as EvaluationParameters);
 
         style.setPaintProperty('background', 'background-color', 'alsonotacolor');
         expect(mockConsoleError).toHaveBeenCalledTimes(1);
-        expect(validate.mock.calls[1][4]).toEqual({});
+        expect(style.getPaintProperty('background', 'background-color')).toBe('notacolor');
     });
-});
 
-describe('Style.getPaintProperty', () => {
-    test('#5802 clones the output', async () => {
-        const style = new Style(getStubMap());
+    test('emits on an invalid transition property value', async () => {
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON({
             'version': 8,
             'sources': {},
@@ -2630,12 +3158,34 @@ describe('Style.getPaintProperty', () => {
         });
 
         await style.once('style.load');
-        style.setPaintProperty('background', 'background-color', {stops: [[0, 'red'], [10, 'blue']]});
+
+        style.setPaintProperty('background', 'background-opacity-transition', {duration: -10});
+        expect(mockConsoleError).toHaveBeenCalledTimes(1);
+        expect(style.getPaintProperty('background', 'background-opacity-transition')).toBeUndefined();
+    });
+});
+
+describe('Style.getPaintProperty', () => {
+    test('#5802 clones the output', async () => {
+        const style = new Style(getStubMap(), createMapStore());
+        style.loadJSON({
+            'version': 8,
+            'sources': {},
+            'layers': [
+                {
+                    'id': 'background',
+                    'type': 'background'
+                }
+            ]
+        });
+
+        await style.once('style.load');
+        style.setPaintProperty('background', 'background-color', {type: 'exponential', stops: [[0, 'red'], [10, 'blue']]});
         style.update({} as EvaluationParameters);
         expect(style._changed).toBeFalsy();
 
-        const value = style.getPaintProperty('background', 'background-color');
-        value['stops'][0][0] = 1;
+        const value = style.getPaintProperty('background', 'background-color') as CameraFunctionSpecification<string>;
+        value.stops[0][0] = 1;
         style.setPaintProperty('background', 'background-color', value);
         expect(style._changed).toBeTruthy();
     });
@@ -2643,7 +3193,7 @@ describe('Style.getPaintProperty', () => {
 
 describe('Style.setLayoutProperty', () => {
     test('#5802 clones the input', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON({
             'version': 8,
             'sources': {
@@ -2665,7 +3215,7 @@ describe('Style.setLayoutProperty', () => {
         });
 
         await style.once('style.load');
-        const value = {stops: [[0, 'butt'], [10, 'round']]};
+        const value: CameraFunctionSpecification<'butt' | 'round' | 'square'> = {type: 'interval', stops: [[0, 'butt'], [10, 'round']]};
         style.setLayoutProperty('line', 'line-cap', value);
         expect(style.getLayoutProperty('line', 'line-cap')).not.toBe(value);
         expect(style._changed).toBeTruthy();
@@ -2679,7 +3229,7 @@ describe('Style.setLayoutProperty', () => {
     });
 
     test('respects validate option', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON({
             'version': 8,
             'sources': {
@@ -2701,24 +3251,22 @@ describe('Style.setLayoutProperty', () => {
         });
 
         await style.once('style.load');
-        const lineLayer = style.getLayer('line');
-        const validate = vi.spyOn(lineLayer, '_validate');
 
-        style.setLayoutProperty('line', 'line-cap', 'invalidcap', {validate: false});
-        expect(validate.mock.calls[0][4]).toEqual({validate: false});
+        style.setLayoutProperty('line', 'line-cap', 'invalidcap' as any, {validate: false});
         expect(mockConsoleError).not.toHaveBeenCalled();
+        expect(style.getLayoutProperty('line', 'line-cap')).toBe('invalidcap');
         expect(style._changed).toBeTruthy();
         style.update({} as EvaluationParameters);
 
-        style.setLayoutProperty('line', 'line-cap', 'differentinvalidcap');
+        style.setLayoutProperty('line', 'line-cap', 'differentinvalidcap' as any);
         expect(mockConsoleError).toHaveBeenCalledTimes(1);
-        expect(validate.mock.calls[1][4]).toEqual({});
+        expect(style.getLayoutProperty('line', 'line-cap')).toBe('invalidcap');
     });
 });
 
 describe('Style.getLayoutProperty', () => {
     test('#5802 clones the output', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON({
             'version': 8,
             'sources': {
@@ -2740,11 +3288,11 @@ describe('Style.getLayoutProperty', () => {
         });
 
         await style.once('style.load');
-        style.setLayoutProperty('line', 'line-cap', {stops: [[0, 'butt'], [10, 'round']]});
+        style.setLayoutProperty('line', 'line-cap', {type: 'interval', stops: [[0, 'butt'], [10, 'round']]});
         style.update({} as EvaluationParameters);
         expect(style._changed).toBeFalsy();
 
-        const value = style.getLayoutProperty('line', 'line-cap');
+        const value = style.getLayoutProperty('line', 'line-cap') as CameraFunctionSpecification<'butt' | 'round' | 'square'>;
         value.stops[0][0] = 1;
         style.setLayoutProperty('line', 'line-cap', value);
         expect(style._changed).toBeTruthy();
@@ -2753,12 +3301,12 @@ describe('Style.getLayoutProperty', () => {
 
 describe('Style.setFilter', () => {
     test('throws if style is not loaded', () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         expect(() => style.setFilter('symbol', ['==', 'id', 1])).toThrow(/load/i);
     });
 
     function createStyle() {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON({
             version: 8,
             sources: {
@@ -2775,7 +3323,7 @@ describe('Style.setFilter', () => {
         const style = createStyle();
 
         await style.once('style.load');
-        const spy = vi.fn().mockReturnValue(Promise.resolve({}));
+        const spy = vi.fn().mockResolvedValue({});
         style.dispatcher.broadcast = spy;
 
         style.setFilter('symbol', ['==', 'id', 1]);
@@ -2809,7 +3357,7 @@ describe('Style.setFilter', () => {
         style.setFilter('symbol', filter);
         style.update({} as EvaluationParameters); // flush pending operations
 
-        const spy = vi.fn().mockReturnValue(Promise.resolve({}));
+        const spy = vi.fn().mockResolvedValue({});
         style.dispatcher.broadcast = spy;
         filter[2] = 2;
         style.setFilter('symbol', filter);
@@ -2835,14 +3383,23 @@ describe('Style.setFilter', () => {
         expect(style.getLayer('symbol').serialize()['filter']).toEqual(['==', 'id', 0]);
     });
 
+    test('accepts a filter that reads the camera on a symbol layer', async () => {
+        const style = createStyle();
+        await style.once('style.load');
+
+        style.setFilter('symbol', ['>', ['pitch'], 45]);
+
+        expect(style.getFilter('symbol')).toEqual(['>', ['pitch'], 45]);
+    });
+
     test('fires an error if layer not found', async () => {
         const style = createStyle();
 
         await style.once('style.load');
         const promise = style.once('error');
-        style.setFilter('non-existant', ['==', 'id', 1]);
+        style.setFilter('non-existent', ['==', 'id', 1]);
         const {error} = await promise;
-        expect(error.message).toMatch(/Cannot filter non-existing layer "non-existant"./);
+        expect(error.message).toMatch(/Cannot filter non-existing layer "non-existent"./);
     });
 
     test('validates filter by default', async () => {
@@ -2858,7 +3415,7 @@ describe('Style.setFilter', () => {
         const style = createStyle();
 
         await style.once('style.load');
-        const spy = vi.fn().mockReturnValue(Promise.resolve({}));
+        const spy = vi.fn().mockResolvedValue({});
         style.dispatcher.broadcast = spy;
 
         style.setFilter('symbol', 'notafilter' as any as FilterSpecification, {validate: false});
@@ -2868,16 +3425,30 @@ describe('Style.setFilter', () => {
         expect(spy.mock.calls[0][1]['layers'][0].id).toBe('symbol');
         expect(spy.mock.calls[0][1]['layers'][0].filter).toBe('notafilter');
     });
+
+    test('warns instead of emitting for a filter that mixes legacy and expression syntax', async () => {
+        const style = createStyle();
+        await style.once('style.load');
+        const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const errorSpy = vi.fn();
+        style.on('error', errorSpy);
+
+        style.setFilter('symbol', mixedLegacyAndExpressionFilter);
+
+        expect(style.getFilter('symbol')).toEqual(mixedLegacyAndExpressionFilter);
+        expect(errorSpy).not.toHaveBeenCalled();
+        expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('Mixing deprecated filter syntax with expression syntax'));
+    });
 });
 
 describe('Style.setLayerZoomRange', () => {
     test('throw before loaded', () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         expect(() => style.setLayerZoomRange('symbol', 5, 12)).toThrow(/load/i);
     });
 
     function createStyle() {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON({
             'version': 8,
             'sources': {
@@ -2896,27 +3467,27 @@ describe('Style.setLayerZoomRange', () => {
         const style = createStyle();
 
         await style.once('style.load');
-        const spy = vi.fn().mockReturnValue(Promise.resolve({}));
+        const spy = vi.fn().mockResolvedValue({});
         style.dispatcher.broadcast = spy;
         style.setLayerZoomRange('symbol', 5, 12);
         expect(style.getLayer('symbol').minzoom).toBe(5);
         expect(style.getLayer('symbol').maxzoom).toBe(12);
         style.update({} as EvaluationParameters); // trigger dispatcher broadcast
         expect(spy.mock.calls[0][0]).toBe(MessageType.updateLayers);
-        expect(spy.mock.calls[0][1]['layers'].map((layer) => { return layer.id; })).toEqual(['symbol']);
+        expect(spy.mock.calls[0][1]['layers'].map((layer) => layer.id)).toEqual(['symbol']);
     });
 
     test('fires an error if layer not found', async () => {
         const style = createStyle();
         await style.once('style.load');
         const promise = style.once('error');
-        style.setLayerZoomRange('non-existant', 5, 12);
+        style.setLayerZoomRange('non-existent', 5, 12);
         const {error} = await promise;
-        expect(error.message).toMatch(/Cannot set the zoom range of non-existing layer "non-existant"./);
+        expect(error.message).toMatch(/Cannot set the zoom range of non-existing layer "non-existent"./);
     });
 
     test('does not reload raster source', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON({
             'version': 8,
             'sources': {
@@ -2943,7 +3514,7 @@ describe('Style.setLayerZoomRange', () => {
 
 describe('Style.getLayersOrder', () => {
     test('returns ids of layers in the correct order', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON({
             'version': 8,
             'sources': {
@@ -2972,12 +3543,14 @@ describe('Style.getLayersOrder', () => {
 describe('Style.queryRenderedFeatures', () => {
 
     let style: Style;
-    let transform: MercatorTransform;
+    let projectedCamera: ProjectedCamera;
+    let worldCoordinateHelper: WorldCoordinateHelper;
 
     beforeEach(() => new Promise<void>(callback => {
-        style = new Style(getStubMap());
-        transform = new MercatorTransform();
-        transform.resize(512, 512);
+        style = new Style(getStubMap(), createMapStore());
+        const camera = createTestCamera({width: 512, height: 512});
+        projectedCamera = camera.projectedCamera;
+        worldCoordinateHelper = camera.context.worldCoordinateHelper;
         function queryMapLibreFeatures(layers, serializedLayers, getFeatureState, queryGeom, cameraQueryGeom, scale, params) {
             const features = {
                 'land': [{
@@ -3082,60 +3655,63 @@ describe('Style.queryRenderedFeatures', () => {
                 return [];
             };
 
-            style.tileManagers.mapLibre.transform = transform;
-            style.tileManagers.other.transform = transform;
+            style.tileManagers.mapLibre.projectedCamera = projectedCamera;
+            style.tileManagers.mapLibre.worldCoordinateHelper = worldCoordinateHelper;
+            style.tileManagers.other.projectedCamera = projectedCamera;
+            style.tileManagers.other.worldCoordinateHelper = worldCoordinateHelper;
 
             style.update({zoom: 0} as EvaluationParameters);
-            style._updateSources(transform);
+            style._updateSources(projectedCamera, worldCoordinateHelper);
             callback();
         });
     }));
 
     afterEach(() => {
         style = undefined;
-        transform = undefined;
+        projectedCamera = undefined;
+        worldCoordinateHelper = undefined;
     });
 
     test('returns feature type', () => {
-        const results = style.queryRenderedFeatures([{x: 0, y: 0} as Point], {}, transform);
+        const results = style.queryRenderedFeatures([{x: 0, y: 0} as Point], {}, projectedCamera, worldCoordinateHelper);
         expect(results[0].geometry.type).toBe('Line');
     });
 
     test('filters by `layers` option', () => {
-        const results = style.queryRenderedFeatures([{x: 0, y: 0} as Point], {layers: ['land']}, transform);
+        const results = style.queryRenderedFeatures([{x: 0, y: 0} as Point], {layers: ['land']}, projectedCamera, worldCoordinateHelper);
         expect(results).toHaveLength(2);
     });
 
     test('filters by `layers` option as a Set', () => {
-        const results = style.queryRenderedFeatures([{x: 0, y: 0} as Point], {layers: new Set(['land'])}, transform);
+        const results = style.queryRenderedFeatures([{x: 0, y: 0} as Point], {layers: new Set(['land'])}, projectedCamera, worldCoordinateHelper);
         expect(results).toHaveLength(2);
     });
 
     test('checks type of `layers` option', () => {
         let errors = 0;
         vi.spyOn(style, 'fire').mockImplementation((event) => {
-            if (event['error'] && event['error'].message.includes('parameters.layers must be an Array')) {
+            if (event['error']?.message.includes('parameters.layers must be an Array')) {
                 errors++;
             }
             return style;
         });
-        style.queryRenderedFeatures([{x: 0, y: 0} as Point], {layers: 'string' as any}, transform);
+        style.queryRenderedFeatures([{x: 0, y: 0} as Point], {layers: 'string' as any}, projectedCamera, worldCoordinateHelper);
         expect(errors).toBe(1);
     });
 
     test('includes layout properties', () => {
-        const results = style.queryRenderedFeatures([{x: 0, y: 0} as Point], {}, transform);
+        const results = style.queryRenderedFeatures([{x: 0, y: 0} as Point], {}, projectedCamera, worldCoordinateHelper);
         const layout = results[0].layer.layout;
         expect(layout['line-cap']).toBe('round');
     });
 
     test('includes paint properties', () => {
-        const results = style.queryRenderedFeatures([{x: 0, y: 0} as Point], {}, transform);
+        const results = style.queryRenderedFeatures([{x: 0, y: 0} as Point], {}, projectedCamera, worldCoordinateHelper);
         expect(results[2].layer.paint['line-color']).toBe('red');
     });
 
     test('includes metadata', () => {
-        const results = style.queryRenderedFeatures([{x: 0, y: 0} as Point], {}, transform);
+        const results = style.queryRenderedFeatures([{x: 0, y: 0} as Point], {}, projectedCamera, worldCoordinateHelper);
 
         const layer = results[1].layer;
         expect((layer.metadata as any).something).toBe('else');
@@ -3143,23 +3719,23 @@ describe('Style.queryRenderedFeatures', () => {
     });
 
     test('include multiple layers', () => {
-        const results = style.queryRenderedFeatures([{x: 0, y: 0} as Point], {layers: new Set(['land', 'landref'])}, transform);
+        const results = style.queryRenderedFeatures([{x: 0, y: 0} as Point], {layers: new Set(['land', 'landref'])}, projectedCamera, worldCoordinateHelper);
         expect(results).toHaveLength(3);
     });
 
     test('does not query sources not implicated by `layers` parameter', () => {
         style.tileManagers.mapLibre.map.queryRenderedFeatures = vi.fn();
-        style.queryRenderedFeatures([{x: 0, y: 0} as Point], {layers: ['land--other']}, transform);
+        style.queryRenderedFeatures([{x: 0, y: 0} as Point], {layers: ['land--other']}, projectedCamera, worldCoordinateHelper);
         expect(style.tileManagers.mapLibre.map.queryRenderedFeatures).not.toHaveBeenCalled();
     });
 
     test('fires an error if layer included in params does not exist on the style', () => {
         let errors = 0;
         vi.spyOn(style, 'fire').mockImplementation((event) => {
-            if (event['error'] && event['error'].message.includes('does not exist in the map\'s style and cannot be queried for features.')) errors++;
+            if (event['error']?.message.includes('does not exist in the map\'s style and cannot be queried for features.')) errors++;
             return style;
         });
-        const results = style.queryRenderedFeatures([{x: 0, y: 0} as Point], {layers: ['merp']}, transform);
+        const results = style.queryRenderedFeatures([{x: 0, y: 0} as Point], {layers: ['merp']}, projectedCamera, worldCoordinateHelper);
         expect(errors).toBe(1);
         expect(results).toHaveLength(0);
     });
@@ -3167,7 +3743,7 @@ describe('Style.queryRenderedFeatures', () => {
 
 describe('Style defers  ...', () => {
     test('... expensive methods', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON({
             'sources': {
                 'streets': createGeoJSONSource(),
@@ -3215,12 +3791,14 @@ describe('Style.query*Features', () => {
 
     let style: Style;
     let onError;
-    let transform;
+    let projectedCamera: ProjectedCamera;
+    let worldCoordinateHelper: WorldCoordinateHelper;
 
     beforeEach(() => new Promise<void>(callback => {
-        transform = new MercatorTransform();
-        transform.resize(100, 100);
-        style = new Style(getStubMap());
+        const camera = createTestCamera({width: 100, height: 100});
+        projectedCamera = camera.projectedCamera;
+        worldCoordinateHelper = camera.context.worldCoordinateHelper;
+        style = new Style(getStubMap(), createMapStore());
         style.loadJSON({
             'version': 8,
             'sources': {
@@ -3247,11 +3825,11 @@ describe('Style.query*Features', () => {
     });
 
     test('queryRenderedFeatures emits an error on incorrect filter', () => {
-        expect(style.queryRenderedFeatures([{x: 0, y: 0} as Point], {filter: 7 as any}, transform)).toEqual([]);
+        expect(style.queryRenderedFeatures([{x: 0, y: 0} as Point], {filter: 7 as any}, projectedCamera, worldCoordinateHelper)).toEqual([]);
         expect(onError.mock.calls[0][0].error.message).toMatch(/queryRenderedFeatures\.filter/);
     });
 
-    test('querySourceFeatures not raise validation errors if validation was disabled', () => {
+    test('queryRenderedFeatures not raise validation errors if validation was disabled', () => {
         let errors = 0;
         vi.spyOn(style, 'fire').mockImplementation((event) => {
             if (event['error']) {
@@ -3259,7 +3837,7 @@ describe('Style.query*Features', () => {
             }
             return style;
         });
-        style.queryRenderedFeatures([{x: 0, y: 0} as Point], {filter: 'invalidFilter' as any, validate: false}, transform);
+        style.queryRenderedFeatures([{x: 0, y: 0} as Point], {filter: 'invalidFilter' as any, validate: false}, projectedCamera, worldCoordinateHelper);
         expect(errors).toBe(0);
     });
 
@@ -3289,7 +3867,8 @@ describe('Style.query*Features', () => {
 
     test('style adds global-state to queryRenderedFeatures', async () => {
         const tileManager = style.tileManagers['geojson'];
-        tileManager.transform = transform;
+        tileManager.projectedCamera = projectedCamera;
+        tileManager.worldCoordinateHelper = worldCoordinateHelper;
         const queryRenderedFeatures = vi.fn().mockReturnValue([]);
         vi.spyOn(tileManager, 'tilesIn').mockReturnValue([{
             tile: {
@@ -3300,7 +3879,7 @@ describe('Style.query*Features', () => {
             cameraQueryGeometry: [{x: 0, y: 0} as Point],
             scale: 1,
         }]);
-        style.queryRenderedFeatures([{x: 0, y: 0} as Point], {filter: '[]' as any, validate: false}, transform);
+        style.queryRenderedFeatures([{x: 0, y: 0} as Point], {filter: '[]' as any, validate: false}, projectedCamera, worldCoordinateHelper);
         expect(queryRenderedFeatures).toHaveBeenCalled();
         const params = queryRenderedFeatures.mock.lastCall[6];
         expect(params).toHaveProperty('globalState');
@@ -3333,12 +3912,12 @@ describe('Style.query*Features', () => {
 
 describe('Style.hasTransitions', () => {
     test('returns false when the style is loading', () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         expect(style.hasTransitions()).toBe(false);
     });
 
     test('returns true when a property is transitioning', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON({
             'version': 8,
             'sources': {},
@@ -3355,7 +3934,7 @@ describe('Style.hasTransitions', () => {
     });
 
     test('returns false when a property is not transitioning', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON({
             'version': 8,
             'sources': {},
@@ -3370,6 +3949,56 @@ describe('Style.hasTransitions', () => {
         style.update({transition: {duration: 0, delay: 0}} as EvaluationParameters);
         expect(style.hasTransitions()).toBe(false);
     });
+
+    test('does not transition a sky or a light that has not changed', async () => {
+        const style = new Style(getStubMap(), createMapStore());
+        style.loadJSON(createStyleJSON({
+            sky: {'sky-color': 'red'},
+            light: {color: '#ff0000'},
+            layers: [{id: 'background', type: 'background'}]
+        }));
+
+        await style.once('style.load');
+        style.setPaintProperty('background', 'background-color', 'blue');
+        style.update({transition: {duration: 300, delay: 0}} as EvaluationParameters);
+
+        expect(style.sky.hasTransition()).toBe(false);
+        expect(style.light.hasTransition()).toBe(false);
+    });
+
+    test('transitions the sky and the light when they are set', async () => {
+        const style = new Style(getStubMap(), createMapStore());
+        style.loadJSON(createStyleJSON());
+
+        await style.once('style.load');
+        style.setSky({'sky-color': 'magenta'});
+        style.setLight({color: '#ff0000'});
+        style.update({transition: {duration: 300, delay: 0}} as EvaluationParameters);
+
+        expect(style.sky.hasTransition()).toBe(true);
+        expect(style.light.hasTransition()).toBe(true);
+    });
+
+    test('transitions the sky and the light from the value they had when the global state they read changes', async () => {
+        const style = new Style(getStubMap(), createMapStore());
+        style.loadJSON(createStyleJSON({
+            state: {c: {default: '#ff0000'}},
+            sky: {'sky-color': ['global-state', 'c']},
+            light: {color: ['global-state', 'c']}
+        }));
+
+        await style.once('style.load');
+        setNow(0);
+        style.setGlobalStateProperty('c', '#0000ff');
+        restoreNow();
+        style.sky.recalculate(new EvaluationParameters(0, {now: 150}));
+        style.light.recalculate(new EvaluationParameters(0, {now: 150}));
+
+        expect(style.sky.hasTransition()).toBe(true);
+        expect(style.light.hasTransition()).toBe(true);
+        expect(style.sky.properties.get('sky-color')).toEqual(new Color(0.5, 0, 0.5, 1));
+        expect(style.light.properties.get('color')).toEqual(new Color(0.5, 0, 0.5, 1));
+    });
 });
 
 describe('Style.serialize', () => {
@@ -3379,7 +4008,7 @@ describe('Style.serialize', () => {
             exaggeration: 1
         };
         const styleJson = createStyleJSON({terrain});
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(styleJson);
 
         await style.once('style.load');
@@ -3387,7 +4016,7 @@ describe('Style.serialize', () => {
     });
 
     test('do not include terrain property when map does not have 3D terrain', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON());
 
         await style.once('style.load');
@@ -3395,7 +4024,7 @@ describe('Style.serialize', () => {
     });
 
     test('include projection property when projection is defined in the style', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON({
             projection: {
                 type: 'globe'
@@ -3408,7 +4037,7 @@ describe('Style.serialize', () => {
     });
 
     test('include projection property when projection is set', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON());
 
         await style.once('style.load');
@@ -3419,7 +4048,7 @@ describe('Style.serialize', () => {
     });
 
     test('include projection property when projection is set to mercator', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON());
 
         await style.once('style.load');
@@ -3439,7 +4068,7 @@ describe('Style.serialize', () => {
             'fog-color': '#fff'
         };
         const styleJson = createStyleJSON({sky});
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(styleJson);
 
         await style.once('style.load');
@@ -3450,7 +4079,7 @@ describe('Style.serialize', () => {
         const sky = {
             'atmosphere-blend': 0.5,
         };
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON());
 
         await style.once('style.load');
@@ -3462,7 +4091,7 @@ describe('Style.serialize', () => {
     });
 
     test('do not include sky property when map does not have sky', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON());
 
         await style.once('style.load');
@@ -3470,7 +4099,7 @@ describe('Style.serialize', () => {
     });
 
     test('sky should be undefined when map does not have sky', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON());
 
         await style.once('style.load');
@@ -3483,7 +4112,7 @@ describe('Style.serialize', () => {
             'fog-color': '#fff'
         };
         const styleJson = createStyleJSON({sky});
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(styleJson);
 
         await style.once('style.load');
@@ -3501,7 +4130,7 @@ describe('Style.serialize', () => {
             'fog-color': '#fff'
         };
         const styleJson = createStyleJSON({sky});
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(styleJson);
 
         await style.once('style.load');
@@ -3510,7 +4139,7 @@ describe('Style.serialize', () => {
     });
 
     test('include sky property when setting it after map loads', async () => {
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON());
 
         await style.once('style.load');
@@ -3521,11 +4150,37 @@ describe('Style.serialize', () => {
         expect(style.serialize().sky).toBeDefined();
     });
 
+    test('does not include state property when style has no state defaults', async () => {
+        const style = new Style(getStubMap(), createMapStore());
+        style.loadJSON(createStyleJSON());
+
+        await style.once('style.load');
+        expect(style.serialize().state).toBeUndefined();
+    });
+
+    test('include state property for style with state defaults', async () => {
+        const style = new Style(getStubMap(), createMapStore());
+        style.loadJSON(createStyleJSON({
+            state: {
+                showCircles: {
+                    default: true,
+                }
+            }
+        }));
+
+        await style.once('style.load');
+        expect(style.serialize().state).toEqual({
+            showCircles: {
+                default: true,
+            },
+        });
+    });
+
     test('update sky properties after setting the sky on initial load', async () => {
         const sky: SkySpecification = {
             'fog-color': '#FF0000'
         };
-        const style = new Style(getStubMap());
+        const style = new Style(getStubMap(), createMapStore());
         style.loadJSON(createStyleJSON({sky, transition: {duration: 0, delay: 0}}));
 
         await style.once('style.load');
@@ -3558,11 +4213,37 @@ describe('Style.serialize', () => {
         expect(result['4,2,true']).toBeDefined();
 
         // Verify the entries have the expected atlas properties
-        expect(typeof result['2,1,false'].width).toBe('number');
-        expect(typeof result['2,1,false'].height).toBe('number');
-        expect(typeof result['2,1,false'].y).toBe('number');
-        expect(typeof result['4,2,true'].width).toBe('number');
-        expect(typeof result['4,2,true'].height).toBe('number');
-        expect(typeof result['4,2,true'].y).toBe('number');
+        expect(result['2,1,false'].width).toBeTypeOf('number');
+        expect(result['2,1,false'].height).toBeTypeOf('number');
+        expect(result['2,1,false'].y).toBeTypeOf('number');
+        expect(result['4,2,true'].width).toBeTypeOf('number');
+        expect(result['4,2,true'].height).toBeTypeOf('number');
+        expect(result['4,2,true'].y).toBeTypeOf('number');
+    });
+});
+
+describe('Style#setFeatureState', () => {
+    test('fires an error if state contains a forbidden key', async () => {
+        const style = createStyle();
+        style.loadJSON({
+            'version': 8,
+            'sources': {
+                'vector': {
+                    type: 'vector',
+                    tiles: ['http://example.com/{z}/{x}/{y}.png']
+                }
+            },
+            'layers': []
+        });
+
+        await style.once('style.load');
+
+        const spy = vi.fn();
+        style.on('error', spy);
+
+        style.setFeatureState({source: 'vector', sourceLayer: 'layer', id: 1}, {'constructor': true});
+
+        expect(spy).toHaveBeenCalledTimes(1);
+        expect(spy.mock.calls[0][0].error.message).toMatch(/The feature state should not include one of the following keys/);
     });
 });

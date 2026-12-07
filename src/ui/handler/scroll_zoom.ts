@@ -1,15 +1,15 @@
-import {DOM} from '../../util/dom';
-
-import {defaultEasing, bezier, zoomScale, scaleZoom, evaluateZoomSnap} from '../../util/util';
-import {now} from '../../util/time_control';
+import {DOM} from '../../util/dom.ts';
+import {defaultEasing, bezier, zoomScale, scaleZoom, evaluateZoomSnap} from '../../util/util.ts';
+import {now} from '../../util/time_control.ts';
 import {interpolates} from '@maplibre/maplibre-gl-style-spec';
-import {LngLat} from '../../geo/lng_lat';
-import {TransformProvider} from './transform-provider';
+import {getCameraMath} from '../../camera/camera_math_factory.ts';
+import {applyConstrain} from '../../camera/camera_constrain.ts';
 
-import type {Map} from '../map';
+import type {Camera} from '../camera.ts';
+import type {CooperativeGesturesHandler} from './cooperative_gestures.ts';
+import type {AroundCenterOptions} from './two_fingers_touch.ts';
+import type {Handler, HandlerResult} from '../handler_manager.ts';
 import type Point from '@mapbox/point-geometry';
-import type {AroundCenterOptions} from './two_fingers_touch';
-import type {Handler} from '../handler_manager';
 
 // deltaY value for mouse scroll wheel identification
 const wheelZoomDelta = 4.000244140625;
@@ -29,48 +29,57 @@ const maxScalePerFrame = 2;
 const wheelEventTimeDiffAdjustment = 5;
 
 /**
+ * A wait scroll zoom asks the handler manager for, see {@link HandlerResult.timeout}. A `singleWheel` wait is for a
+ * second wheel event, which tells a trackpad from a mouse wheel, whose ticks come further apart. A `finish` wait is
+ * between a zoom reaching its target and its end events, so that a scroll right after continues the same zoom.
+ */
+type ScrollZoomWait = {reason: 'singleWheel'; event: WheelEvent} | {reason: 'finish'};
+
+/**
  * The `ScrollZoomHandler` allows the user to zoom the map by scrolling.
  *
  * @group Handlers
  */
 export class ScrollZoomHandler implements Handler {
-    _map: Map;
-    _tr: TransformProvider;
-    _enabled: boolean;
-    _active: boolean;
-    _zooming: boolean;
-    _aroundCenter: boolean;
-    _aroundPoint: Point;
-    _type: 'wheel' | 'trackpad' | null;
-    _lastValue: number;
-    _timeout: ReturnType<typeof setTimeout>; // used for delayed-handling of a single wheel movement
-    _finishTimeout: ReturnType<typeof setTimeout>; // used to delay final '{move,zoom}end' events
+    private _canvas: HTMLElement;
+    private _cooperativeGestures: CooperativeGesturesHandler;
+    private _camera: Camera;
+    private _enabled: boolean;
+    private _active: boolean;
+    private _zooming: boolean;
+    private _aroundCenter: boolean;
+    private _aroundPoint: Point;
+    private _type: 'wheel' | 'trackpad' | null;
+    private _lastValue: number;
+    /** The `singleWheel` wait in progress, if any; a wait that has been replaced or abandoned is ignored when it ends. */
+    private _singleWheelWait: ScrollZoomWait | undefined;
+    /** The `finish` wait in progress, if any; a wait that has been replaced or abandoned is ignored when it ends. */
+    private _finishWait: ScrollZoomWait | undefined;
 
-    _lastWheelEvent: any;
-    _lastWheelEventTime: number;
+    private _lastWheelEvent: WheelEvent;
+    private _lastWheelEventTime: number;
 
-    _lastExpectedZoom: number;
-    _startZoom: number;
-    _targetZoom: number;
-    _delta: number;
-    _easing: ((a: number) => number);
-    _prevEase: {
+    private _lastExpectedZoom: number;
+    private _startZoom: number;
+    private _targetZoom: number;
+    private _delta: number;
+    private _easing: ((a: number) => number);
+    private _prevEase: {
         start: number;
         duration: number;
         easing: (_: number) => number;
     };
 
-    _frameId: boolean;
-    _triggerRenderFrame: () => void;
+    private _needsRerender: boolean;
 
-    _defaultZoomRate: number;
-    _wheelZoomRate: number;
+    private _defaultZoomRate: number;
+    private _wheelZoomRate: number;
 
     /** @internal */
-    constructor(map: Map, triggerRenderFrame: () => void) {
-        this._map = map;
-        this._tr = new TransformProvider(map);
-        this._triggerRenderFrame = triggerRenderFrame;
+    constructor(canvas: HTMLElement, cooperativeGestures: CooperativeGesturesHandler, camera: Camera) {
+        this._canvas = canvas;
+        this._cooperativeGestures = cooperativeGestures;
+        this._camera = camera;
 
         this._delta = 0;
 
@@ -87,7 +96,7 @@ export class ScrollZoomHandler implements Handler {
      * map.scrollZoom.setZoomRate(1/25);
      * ```
      */
-    setZoomRate(zoomRate: number) {
+    setZoomRate(zoomRate: number): void {
         this._defaultZoomRate = zoomRate;
     }
 
@@ -100,7 +109,7 @@ export class ScrollZoomHandler implements Handler {
      * map.scrollZoom.setWheelZoomRate(1/600);
      * ```
      */
-    setWheelZoomRate(wheelZoomRate: number) {
+    setWheelZoomRate(wheelZoomRate: number): void {
         this._wheelZoomRate = wheelZoomRate;
     }
 
@@ -108,7 +117,7 @@ export class ScrollZoomHandler implements Handler {
      * Returns a Boolean indicating whether the "scroll to zoom" interaction is enabled.
      * @returns `true` if the "scroll to zoom" interaction is enabled.
      */
-    isEnabled() {
+    isEnabled(): boolean {
         return !!this._enabled;
     }
 
@@ -117,11 +126,11 @@ export class ScrollZoomHandler implements Handler {
     * render is called, so _active is not a good candidate for determining if a scroll zoom animation is in
     * progress.
     */
-    isActive() {
-        return !!this._active || this._finishTimeout !== undefined;
+    isActive(): boolean {
+        return !!this._active || this._finishWait !== undefined;
     }
 
-    isZooming() {
+    isZooming(): boolean {
         return !!this._zooming;
     }
 
@@ -135,7 +144,7 @@ export class ScrollZoomHandler implements Handler {
      * map.scrollZoom.enable({ around: 'center' })
      * ```
      */
-    enable(options?: AroundCenterOptions | boolean) {
+    enable(options?: AroundCenterOptions | boolean): void {
         if (this.isEnabled()) return;
         this._enabled = true;
         this._aroundCenter = !!options && (options as AroundCenterOptions).around === 'center';
@@ -149,7 +158,7 @@ export class ScrollZoomHandler implements Handler {
      * map.scrollZoom.disable();
      * ```
      */
-    disable() {
+    disable(): void {
         if (!this.isEnabled()) return;
         this._enabled = false;
     }
@@ -157,24 +166,25 @@ export class ScrollZoomHandler implements Handler {
     /**
      * Determines whether or not the gesture is blocked due to cooperativeGestures.
      */
-    _shouldBePrevented(e: WheelEvent) {
-        if (!this._map.cooperativeGestures.isEnabled()) {
+    private _shouldBePrevented(e: WheelEvent): boolean {
+        if (!this._cooperativeGestures.isEnabled()) {
             return false;
         }
 
         const isTrackpadPinch = e.ctrlKey;
-        const isBypassed = isTrackpadPinch || this._map.cooperativeGestures.isBypassed(e);
+        const isBypassed = isTrackpadPinch || this._cooperativeGestures.isBypassed(e);
 
         return !isBypassed;
     }
 
-    wheel(e: WheelEvent) {
+    wheel(e: WheelEvent): HandlerResult | void {
         if (!this.isEnabled()) return;
         if (this._shouldBePrevented(e)) {
-            this._map.cooperativeGestures.notifyGestureBlocked('wheel_zoom', e);
+            this._cooperativeGestures.notifyGestureBlocked('wheel_zoom', e);
             return;
         }
         let value = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? e.deltaY * 40 : e.deltaY;
+        let result: HandlerResult | void;
         const currentTime = now(),
             timeDelta = currentTime - (this._lastWheelEventTime || 0);
 
@@ -193,19 +203,18 @@ export class ScrollZoomHandler implements Handler {
             this._type = null;
             this._lastValue = value;
 
-            // Start a timeout in case this was a singular event, and delay it by up to 40ms.
-            this._timeout = setTimeout(this._onTimeout, 40, e);
+            // Wait up to 40ms in case this was a singular event.
+            this._singleWheelWait = {reason: 'singleWheel', event: e};
+            result = {timeout: {delay: 40, token: this._singleWheelWait}};
 
         } else if (!this._type) {
             // This is a repeating event, but we don't know the type of event just yet.
             // If the delta per time is small, we assume it's a fast trackpad; otherwise we switch into wheel mode.
             this._type = (Math.abs(timeDelta * value) < 200) ? 'trackpad' : 'wheel';
 
-            // Make sure our delayed event isn't fired again, because we accumulate
-            // the previous event (which was less than 40ms ago) into this event.
-            if (this._timeout) {
-                clearTimeout(this._timeout);
-                this._timeout = null;
+            // Stop waiting on the previous event (which was less than 40ms ago), because we accumulate it into this event.
+            if (this._singleWheelWait) {
+                this._singleWheelWait = undefined;
                 value += this._lastValue;
             }
         }
@@ -218,64 +227,77 @@ export class ScrollZoomHandler implements Handler {
             this._lastWheelEvent = e;
             this._delta -= value;
             if (!this._active) {
-                this._start(e);
+                result = this._start(e);
             }
         }
 
         e.preventDefault();
+        return result;
     }
 
-    _onTimeout = (initialEvent: MouseEvent) => {
-        this._type = 'wheel';
-        this._delta -= this._lastValue;
-        if (!this._active) {
-            this._start(initialEvent);
-        }
-    };
+    /**
+     * @internal
+     * Ends a wait the handler asked the manager for, see {@link HandlerResult.timeout}: a single wheel event that no
+     * second one followed is a mouse wheel's, and a zoom that no further scroll continued ends. A wait the handler no
+     * longer waits for, because a later scroll replaced it, is ignored.
+     */
+    onTimeout(wait: ScrollZoomWait): HandlerResult | void {
+        if (wait !== this._singleWheelWait && wait !== this._finishWait) return;
 
-    _start(e: MouseEvent) {
+        switch (wait.reason) {
+            case 'singleWheel':
+                this._singleWheelWait = undefined;
+                this._type = 'wheel';
+                this._delta -= this._lastValue;
+                if (!this._active) return this._start(wait.event);
+                return;
+            case 'finish':
+                this._zooming = false;
+                delete this._targetZoom;
+                delete this._lastExpectedZoom;
+                delete this._finishWait;
+                return {needsRenderFrame: true};
+        }
+    }
+
+    private _start(e: MouseEvent): HandlerResult | void {
         if (!this._delta) return;
 
-        if (this._frameId) {
-            this._frameId = null;
-        }
+        this._needsRerender = false;
 
         this._active = true;
         if (!this.isZooming()) {
             this._zooming = true;
         }
 
-        if (this._finishTimeout) {
-            clearTimeout(this._finishTimeout);
-            delete this._finishTimeout;
-        }
+        delete this._finishWait;
 
-        const pos = DOM.mousePos(this._map.getCanvas(), e);
-        const tr = this._tr;
+        const pos = DOM.mousePos(this._canvas, e);
 
         // Whether aroundPoint is actually unprojectable is not a problem to be solved here, but in handler_manager.ts instead.
         if (this._aroundCenter) {
-            this._aroundPoint = tr.transform.locationToScreenPoint(LngLat.convert(tr.center));
+            const projectedCamera = this._camera.proposedProjectedCamera;
+            this._aroundPoint = getCameraMath(projectedCamera).locationToScreenPoint(projectedCamera, this._camera.context.worldCoordinateHelper, projectedCamera.center);
         } else {
             this._aroundPoint = pos;
         }
 
-        if (!this._frameId) {
-            this._frameId = true;
-            this._triggerRenderFrame();
+        if (!this._needsRerender) {
+            this._needsRerender = true;
+            return {needsRenderFrame: true};
         }
     }
 
-    renderFrame() {
-        if (!this._frameId) return;
-        this._frameId = null;
+    renderFrame(): HandlerResult | void {
+        if (!this._needsRerender) return;
+        this._needsRerender = false;
 
         if (!this.isActive()) return;
-        const tr = this._tr.transform;
+        const projectedCamera = this._camera.proposedProjectedCamera;
 
         // When globe is enabled zoom might be modified by the map center latitude being changes (either by panning or by zoom moving the map)
         if (typeof this._lastExpectedZoom === 'number') {
-            const externalZoomChange = tr.zoom - this._lastExpectedZoom;
+            const externalZoomChange = projectedCamera.zoom - this._lastExpectedZoom;
             if (typeof this._startZoom === 'number') {
                 this._startZoom += externalZoomChange;
             }
@@ -296,12 +318,13 @@ export class ScrollZoomHandler implements Handler {
                 scale = 1 / scale;
             }
 
-            const fromScale = typeof this._targetZoom !== 'number' ? tr.scale : zoomScale(this._targetZoom);
-            const target = tr.applyConstrain(tr.getCameraLngLat(), scaleZoom(fromScale * scale)).zoom;
-            const zoomSnap = this._map.getZoomSnap();
+            const fromScale = typeof this._targetZoom !== 'number' ? projectedCamera.scale : zoomScale(this._targetZoom);
+            const cameraLngLat = getCameraMath(projectedCamera).getCameraLngLat(projectedCamera, this._camera.context.worldCoordinateHelper);
+            const target = applyConstrain(this._camera.renderedState, this._camera.context, cameraLngLat, scaleZoom(fromScale * scale)).zoom;
+            const zoomSnap = this._camera.getZoomSnap();
 
             if (this._type === 'wheel' && zoomSnap > 0) {
-                const currentSnapped = evaluateZoomSnap(tr.zoom, zoomSnap);
+                const currentSnapped = evaluateZoomSnap(projectedCamera.zoom, zoomSnap);
                 this._targetZoom = evaluateZoomSnap(target, zoomSnap, target - currentSnapped);
             } else {
                 this._targetZoom = target;
@@ -311,14 +334,14 @@ export class ScrollZoomHandler implements Handler {
             // function we're using to smooth out the zooming between wheel
             // events
             if (this._type === 'wheel') {
-                this._startZoom = tr.zoom;
+                this._startZoom = projectedCamera.zoom;
                 this._easing = this._smoothOutEasing(200);
             }
 
             this._delta = 0;
         }
 
-        const targetZoom = typeof this._targetZoom !== 'number' ? tr.zoom : this._targetZoom;
+        const targetZoom = typeof this._targetZoom !== 'number' ? projectedCamera.zoom : this._targetZoom;
         const startZoom = this._startZoom;
         const easing = this._easing;
 
@@ -333,9 +356,7 @@ export class ScrollZoomHandler implements Handler {
             const k = easing(t);
             zoom = interpolates.number(startZoom, targetZoom, k);
             if (t < 1) {
-                if (!this._frameId) {
-                    this._frameId = true;
-                }
+                this._needsRerender = true;
             } else {
                 finished = true;
             }
@@ -348,13 +369,7 @@ export class ScrollZoomHandler implements Handler {
 
         if (finished) {
             this._active = false;
-            this._finishTimeout = setTimeout(() => {
-                this._zooming = false;
-                this._triggerRenderFrame();
-                delete this._targetZoom;
-                delete this._lastExpectedZoom;
-                delete this._finishTimeout;
-            }, 200);
+            this._finishWait = {reason: 'finish'};
         }
 
         this._lastExpectedZoom = zoom;
@@ -362,13 +377,14 @@ export class ScrollZoomHandler implements Handler {
         return {
             noInertia: true,
             needsRenderFrame: !finished,
-            zoomDelta: zoom - tr.zoom,
+            zoomDelta: zoom - projectedCamera.zoom,
             around: this._aroundPoint,
-            originalEvent: this._lastWheelEvent
+            originalEvent: this._lastWheelEvent,
+            timeout: finished ? {delay: 200, token: this._finishWait} : undefined
         };
     }
 
-    _smoothOutEasing(duration: number) {
+    private _smoothOutEasing(duration: number): (t: number) => number {
         let easing = defaultEasing;
 
         if (this._prevEase) {
@@ -392,14 +408,11 @@ export class ScrollZoomHandler implements Handler {
         return easing;
     }
 
-    reset() {
+    reset(): void {
         this._active = false;
         this._zooming = false;
         delete this._targetZoom;
         delete this._lastExpectedZoom;
-        if (this._finishTimeout) {
-            clearTimeout(this._finishTimeout);
-            delete this._finishTimeout;
-        }
+        delete this._finishWait;
     }
 }

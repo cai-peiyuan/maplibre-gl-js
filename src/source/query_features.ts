@@ -1,14 +1,16 @@
-import {mat4} from 'gl-matrix';
+import {getCameraMath} from '../camera/camera_math_factory.ts';
+
 import type Point from '@mapbox/point-geometry';
-import type {TileManager} from '../tile/tile_manager';
-import type {StyleLayer} from '../style/style_layer';
-import type {CollisionIndex} from '../symbol/collision_index';
-import type {IReadonlyTransform} from '../geo/transform_interface';
-import type {RetainedQueryData} from '../symbol/placement';
+import type {TileManager} from '../tile/tile_manager.ts';
+import type {StyleLayer} from '../style/style_layer.ts';
+import type {CollisionIndex} from '../symbol/collision_index.ts';
+import type {RetainedQueryData} from '../symbol/placement.ts';
 import type {FilterSpecification} from '@maplibre/maplibre-gl-style-spec';
-import type {GeoJSONFeature, MapGeoJSONFeature} from '../util/vectortile_to_geojson';
-import type {QueryResults, QueryResultsItem} from '../data/feature_index';
-import type {OverscaledTileID} from '../tile/tile_id';
+import type {GeoJSONFeature, MapGeoJSONFeature} from '../util/vectortile_to_geojson.ts';
+import type {QueryResults, QueryResultsItem} from '../data/feature_index.ts';
+import type {OverscaledTileID} from '../tile/tile_id.ts';
+import type {ProjectedCamera} from '../camera/projected_camera.ts';
+import type {WorldCoordinateHelper} from '../geo/world_types.ts';
 
 type RenderedFeatureLayer = {
     wrappedTileID: string;
@@ -23,7 +25,7 @@ export type QueryRenderedFeaturesOptions = {
      * An array or set of [style layer IDs](https://maplibre.org/maplibre-style-spec/#layer-id) for the query to inspect.
      * Only features within these layers will be returned. If this parameter is undefined, all layers will be checked.
      */
-    layers?: Array<string> | Set<string>;
+    layers?: string[] | Set<string>;
     /**
      * A [filter](https://maplibre.org/maplibre-style-spec/layers/#filter) to limit query results.
      */
@@ -31,9 +33,9 @@ export type QueryRenderedFeaturesOptions = {
     /**
      * An array of string representing the available images
      */
-    availableImages?: Array<string>;
+    availableImages?: string[];
     /**
-     * Whether to check if the [options.filter] conforms to the MapLibre Style Specification. Disabling validation is a performance optimization that should only be used if you have previously validated the values you will be passing to this function.
+     * Whether to check if the `options.filter` conforms to the MapLibre Style Specification. Disabling validation is a performance optimization that should only be used if you have previously validated the values you will be passing to this function.
      */
     validate?: boolean;
 };
@@ -61,7 +63,7 @@ export type QuerySourceFeatureOptions = {
      */
     filter?: FilterSpecification;
     /**
-     * Whether to check if the [parameters.filter] conforms to the MapLibre Style Specification. Disabling validation is a performance optimization that should only be used if you have previously validated the values you will be passing to this function.
+     * Whether to check if the `parameters.filter` conforms to the MapLibre Style Specification. Disabling validation is a performance optimization that should only be used if you have previously validated the values you will be passing to this function.
      * @defaultValue true
      */
     validate?: boolean;
@@ -73,6 +75,10 @@ export type QuerySourceFeatureOptions = {
  */
 export type QuerySourceFeatureOptionsStrict = QuerySourceFeatureOptions & {
     globalState?: Record<string, any>;
+    /**
+     * The map projection's world-to-lng/lat mapping for the returned geometry.
+     */
+    worldCoordinateHelper: WorldCoordinateHelper;
 };
 
 export type QueryRenderedFeaturesResults = {
@@ -81,25 +87,11 @@ export type QueryRenderedFeaturesResults = {
 
 export type QueryRenderedFeaturesResultsItem = QueryResultsItem & { feature: MapGeoJSONFeature };
 
-/*
- * Returns a matrix that can be used to convert from tile coordinates to viewport pixel coordinates.
- */
-function getPixelPosMatrix(transform, tileID: OverscaledTileID) {
-    const t = mat4.create();
-    mat4.translate(t, t, [1, 1, 0]);
-    mat4.scale(t, t, [transform.width * 0.5, transform.height * 0.5, 1]);
-    if (transform.calculatePosMatrix) { // Globe: TODO: remove this hack once queryRendererFeatures supports globe properly
-        return mat4.multiply(t, t, transform.calculatePosMatrix(tileID.toUnwrapped()));
-    } else {
-        return t;
-    }
-}
-
 function queryIncludes3DLayer(layers: Set<string> | undefined, styleLayers: {[_: string]: StyleLayer}, sourceID: string) {
     if (layers) {
         for (const layerID of layers) {
             const layer = styleLayers[layerID];
-            if (layer && layer.source === sourceID && layer.type === 'fill-extrusion') {
+            if (layer?.source === sourceID && layer.type === 'fill-extrusion') {
                 return true;
             }
         }
@@ -118,15 +110,16 @@ export function queryRenderedFeatures(
     tileManager: TileManager,
     styleLayers: {[_: string]: StyleLayer},
     serializedLayers: {[_: string]: any},
-    queryGeometry: Array<Point>,
+    queryGeometry: Point[],
     params: QueryRenderedFeaturesOptionsStrict | undefined,
-    transform: IReadonlyTransform,
+    projectedCamera: ProjectedCamera,
+    worldCoordinateHelper: WorldCoordinateHelper,
     getElevation: undefined | ((id: OverscaledTileID, x: number, y: number) => number)
 ): QueryRenderedFeaturesResults {
 
     const has3DLayer = queryIncludes3DLayer(params?.layers ?? null, styleLayers, tileManager.id);
-    const maxPitchScaleFactor = transform.maxPitchScaleFactor();
-    const tilesIn = tileManager.tilesIn(queryGeometry, maxPitchScaleFactor, has3DLayer);
+    const maxPitchScaleFactor = getCameraMath(projectedCamera).maxPitchScaleFactor(projectedCamera);
+    const tilesIn = tileManager.tilesIn(queryGeometry, maxPitchScaleFactor, has3DLayer, projectedCamera, worldCoordinateHelper);
 
     tilesIn.sort(sortTilesIn);
     const renderedFeatureLayers: RenderedFeatureLayer[] = [];
@@ -141,9 +134,9 @@ export function queryRenderedFeatures(
                 tileIn.cameraQueryGeometry,
                 tileIn.scale,
                 params,
-                transform,
+                projectedCamera,
+                worldCoordinateHelper,
                 maxPitchScaleFactor,
-                getPixelPosMatrix(transform, tileIn.tileID),
                 getElevation ? (x: number, y: number) => getElevation(tileIn.tileID, x, y) : undefined,
             )
         });
@@ -157,12 +150,13 @@ export function queryRenderedFeatures(
 export function queryRenderedSymbols(styleLayers: {[_: string]: StyleLayer},
     serializedLayers: {[_: string]: StyleLayer},
     tileManagers: {[_: string]: TileManager},
-    queryGeometry: Array<Point>,
+    queryGeometry: Point[],
     params: QueryRenderedFeaturesOptionsStrict,
     collisionIndex: CollisionIndex,
     retainedQueryData: {
         [_: number]: RetainedQueryData;
-    }): QueryRenderedFeaturesResults {
+    },
+    worldCoordinateHelper: WorldCoordinateHelper): QueryRenderedFeaturesResults {
     const result: QueryResults = {};
     const renderedSymbols = collisionIndex.queryRenderedSymbols(queryGeometry);
     const bucketQueryData: RetainedQueryData[] = [];
@@ -179,14 +173,15 @@ export function queryRenderedSymbols(styleLayers: {[_: string]: StyleLayer},
             queryData.sourceLayerIndex,
             {
                 filterSpec: params.filter,
-                globalState: params.globalState
+                globalState: params.globalState,
+                worldCoordinateHelper
             },
             params.layers,
             params.availableImages,
             styleLayers);
 
         for (const layerID in bucketSymbols) {
-            const resultFeatures = result[layerID] = result[layerID] || [];
+            result[layerID] ||= [];
             const layerSymbols = bucketSymbols[layerID];
             layerSymbols.sort((a, b) => {
                 // Match topDownFeatureComparator from FeatureIndex, but using
@@ -195,7 +190,7 @@ export function queryRenderedSymbols(styleLayers: {[_: string]: StyleLayer},
                 if (featureSortOrder) {
                     // queryRenderedSymbols documentation says we'll return features in
                     // "top-to-bottom" rendering order (aka last-to-first).
-                    // Actually there can be multiple symbol instances per feature, so
+                    // Actually, there can be multiple symbol instances per feature, so
                     // we sort each feature based on the first matching symbol instance.
                     const sortedA = featureSortOrder.indexOf(a.featureIndex);
                     const sortedB = featureSortOrder.indexOf(b.featureIndex);
@@ -207,7 +202,7 @@ export function queryRenderedSymbols(styleLayers: {[_: string]: StyleLayer},
                 }
             });
             for (const symbolFeature of layerSymbols) {
-                resultFeatures.push(symbolFeature);
+                result[layerID].push(symbolFeature);
             }
         }
     }
@@ -215,7 +210,7 @@ export function queryRenderedSymbols(styleLayers: {[_: string]: StyleLayer},
     return convertFeaturesToMapFeaturesMultiple(result, styleLayers, tileManagers);
 }
 
-export function querySourceFeatures(tileManager: TileManager, params: QuerySourceFeatureOptionsStrict | undefined): GeoJSONFeature[] {
+export function querySourceFeatures(tileManager: TileManager, params: QuerySourceFeatureOptionsStrict): GeoJSONFeature[] {
     const tiles = tileManager.getRenderableIds().map((id) => {
         return tileManager.getTileByID(id);
     });
@@ -223,8 +218,7 @@ export function querySourceFeatures(tileManager: TileManager, params: QuerySourc
     const result: GeoJSONFeature[] = [];
 
     const dataTiles = {};
-    for (let i = 0; i < tiles.length; i++) {
-        const tile = tiles[i];
+    for (const tile of tiles) {
         const dataID = tile.tileID.canonical.key;
         if (!dataTiles[dataID]) {
             dataTiles[dataID] = true;
@@ -246,18 +240,18 @@ function mergeRenderedFeatureLayers(tiles: RenderedFeatureLayer[]): QueryResults
     // wrapped ID, don't duplicate features between the two tiles
     const result: QueryResults = {};
     const wrappedIDLayerMap = {};
-    for (const tile of tiles) {
-        const queryResults = tile.queryResults;
-        const wrappedID = tile.wrappedTileID;
-        const wrappedIDLayers = wrappedIDLayerMap[wrappedID] = wrappedIDLayerMap[wrappedID] || {};
+    for (const {queryResults, wrappedTileID} of tiles) {
+        wrappedIDLayerMap[wrappedTileID] ||= {};
+        const wrappedIDLayers = wrappedIDLayerMap[wrappedTileID];
         for (const layerID in queryResults) {
             const tileFeatures = queryResults[layerID];
-            const wrappedIDFeatures = wrappedIDLayers[layerID] = wrappedIDLayers[layerID] || {};
-            const resultFeatures = result[layerID] = result[layerID] || [];
+            wrappedIDLayers[layerID] ||= {};
+            const wrappedIDFeatures = wrappedIDLayers[layerID];
+            result[layerID] ||= [];
             for (const tileFeature of tileFeatures) {
                 if (!wrappedIDFeatures[tileFeature.featureIndex]) {
                     wrappedIDFeatures[tileFeature.featureIndex] = true;
-                    resultFeatures.push(tileFeature);
+                    result[layerID].push(tileFeature);
                 }
             }
         }
@@ -270,7 +264,7 @@ function convertFeaturesToMapFeatures(result: QueryResults, tileManager: TileMan
     for (const layerID in result) {
         for (const featureWrapper of result[layerID]) {
             convertFeatureToMapFeature(featureWrapper, tileManager);
-        };
+        }
     }
     return result as QueryRenderedFeaturesResults;
 }

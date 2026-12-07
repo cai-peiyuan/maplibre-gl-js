@@ -1,4 +1,4 @@
-import {LngLatBounds} from '../geo/lng_lat_bounds';
+import {LngLatBounds} from '../geo/lng_lat_bounds.ts';
 
 type DeepCoordinates = GeoJSON.Position | DeepCoordinates[];
 
@@ -12,7 +12,9 @@ function extractCoordinates(coords: DeepCoordinates): number[][] {
     return coords.flatMap(c => extractCoordinates(c));
 }
 
-function getCoordinatesFromGeometry(geometry: GeoJSON.Geometry): number[][] {
+function getCoordinatesFromGeometry(geometry: GeoJSON.Geometry | null): number[][] {
+    if (!geometry) return [];
+
     if (geometry.type === 'GeometryCollection') {
         return geometry.geometries.flatMap(g => getCoordinatesFromGeometry(g));
     }
@@ -45,8 +47,8 @@ export function getGeoJSONBounds(data: GeoJSON.GeoJSON): LngLatBounds {
         return bounds;
     }
 
-    for (let i = 0; i < coordinates.length; i++) {
-        const [lng, lat] = coordinates[i];
+    for (const coordinate of coordinates) {
+        const [lng, lat] = coordinate;
 
         bounds.extend([lng, lat]);
     }

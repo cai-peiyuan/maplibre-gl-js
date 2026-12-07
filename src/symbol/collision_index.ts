@@ -1,24 +1,27 @@
 import Point from '@mapbox/point-geometry';
-import {clipLine} from './clip_line';
-import {PathInterpolator} from './path_interpolator';
-
-import * as intersectionTests from '../util/intersection_tests';
-import {GridIndex} from './grid_index';
+import {clipLine} from './clip_line.ts';
+import {PathInterpolator} from './path_interpolator.ts';
+import {getSymbolElevation} from './symbol_elevation.ts';
+import * as intersectionTests from '../util/intersection_tests.ts';
+import {GridIndex} from './grid_index.ts';
 import {mat4, vec4} from 'gl-matrix';
-import ONE_EM from '../symbol/one_em';
+import {clamp, getAABB} from '../util/util.ts';
+import {Bounds} from '../geo/bounds.ts';
+import {type PointProjection, type SymbolProjectionContext, getTileSkewVectors, pathSlicedToLongestUnoccluded, placeFirstAndLastGlyph, projectPathSpecialProjection} from '../symbol/projection.ts';
+import {xyTransformMat4} from '../util/fast_maths.ts';
+import ONE_EM from '../symbol/one_em.ts';
+import {getCameraMath} from '../camera/camera_math_factory.ts';
 
-import type {IReadonlyTransform} from '../geo/transform_interface';
-import type {SingleCollisionBox} from '../data/bucket/symbol_bucket';
+import type {SingleCollisionBox} from '../data/bucket/symbol_bucket.ts';
 import type {
     GlyphOffsetArray,
     PlacedSymbol,
     SymbolLineVertexArray
-} from '../data/array_types.g';
-import type {OverlapMode} from '../style/style_layer/overlap_mode';
-import {type OverscaledTileID, type UnwrappedTileID} from '../tile/tile_id';
-import {type PointProjection, type SymbolProjectionContext, getTileSkewVectors, pathSlicedToLongestUnoccluded, placeFirstAndLastGlyph, projectPathSpecialProjection, xyTransformMat4} from '../symbol/projection';
-import {clamp, getAABB} from '../util/util';
-import {Bounds} from '../geo/bounds';
+} from '../data/array_types.g.ts';
+import type {OverlapMode} from '../style/style_layer/overlap_mode.ts';
+import type {OverscaledTileID, UnwrappedTileID} from '../tile/tile_id.ts';
+import type {ProjectedCamera} from '../camera/projected_camera.ts';
+import type {GetElevation} from '../geo/world_types.ts';
 
 // When a symbol crosses the edge that causes it to be included in
 // collision detection, it will cause changes in the symbols around
@@ -29,13 +32,13 @@ import {Bounds} from '../geo/bounds';
 export const viewportPadding = 100;
 
 export type PlacedCircles = {
-    circles: Array<number>;
+    circles: number[];
     offscreen: boolean;
     collisionDetected: boolean;
 };
 
 export type PlacedBox = {
-    box: Array<number>;
+    box: number[];
     placeable: boolean;
     offscreen: boolean;
     occluded: boolean;
@@ -70,7 +73,7 @@ type ProjectedBox = {
 export class CollisionIndex {
     grid: GridIndex<FeatureKey>;
     ignoredGrid: GridIndex<FeatureKey>;
-    transform: IReadonlyTransform;
+    projectedCamera: ProjectedCamera;
     pitchFactor: number;
     screenRightBoundary: number;
     screenBottomBoundary: number;
@@ -82,20 +85,20 @@ export class CollisionIndex {
     perspectiveRatioCutoff: number;
 
     constructor(
-        transform: IReadonlyTransform,
-        grid = new GridIndex<FeatureKey>(transform.width + 2 * viewportPadding, transform.height + 2 * viewportPadding, 25),
-        ignoredGrid = new GridIndex<FeatureKey>(transform.width + 2 * viewportPadding, transform.height + 2 * viewportPadding, 25)
+        projectedCamera: ProjectedCamera,
+        grid: GridIndex<FeatureKey> = new GridIndex<FeatureKey>(projectedCamera.width + 2 * viewportPadding, projectedCamera.height + 2 * viewportPadding, 25),
+        ignoredGrid: GridIndex<FeatureKey> = new GridIndex<FeatureKey>(projectedCamera.width + 2 * viewportPadding, projectedCamera.height + 2 * viewportPadding, 25)
     ) {
-        this.transform = transform;
+        this.projectedCamera = projectedCamera;
 
         this.grid = grid;
         this.ignoredGrid = ignoredGrid;
-        this.pitchFactor = Math.cos(transform.pitch * Math.PI / 180.0) * transform.cameraToCenterDistance;
+        this.pitchFactor = Math.cos(projectedCamera.pitch * Math.PI / 180.0) * projectedCamera.cameraToCenterDistance;
 
-        this.screenRightBoundary = transform.width + viewportPadding;
-        this.screenBottomBoundary = transform.height + viewportPadding;
-        this.gridRightBoundary = transform.width + 2 * viewportPadding;
-        this.gridBottomBoundary = transform.height + 2 * viewportPadding;
+        this.screenRightBoundary = projectedCamera.width + viewportPadding;
+        this.screenBottomBoundary = projectedCamera.height + viewportPadding;
+        this.gridRightBoundary = projectedCamera.width + 2 * viewportPadding;
+        this.gridBottomBoundary = projectedCamera.height + 2 * viewportPadding;
 
         this.perspectiveRatioCutoff = 0.6;
     }
@@ -110,9 +113,11 @@ export class CollisionIndex {
         rotateWithMap: boolean,
         translation: [number, number],
         collisionGroupPredicate?: (key: FeatureKey) => boolean,
-        getElevation?: (x: number, y: number) => number,
+        getElevation?: GetElevation,
         shift?: Point,
         simpleProjectionMatrix?: mat4,
+        heightOffset: number = 0,
+        heightAnchorGround: boolean = true,
     ): PlacedBox {
         const x = collisionBox.anchorPointX + translation[0];
         const y = collisionBox.anchorPointY + translation[1];
@@ -120,7 +125,7 @@ export class CollisionIndex {
             x,
             y,
             unwrappedTileID,
-            getElevation,
+            getSymbolElevation(getElevation, x, y, heightOffset, heightAnchorGround),
             simpleProjectionMatrix
         );
 
@@ -153,6 +158,8 @@ export class CollisionIndex {
                 getElevation,
                 shift,
                 simpleProjectionMatrix,
+                heightOffset,
+                heightAnchorGround,
             );
         }
 
@@ -197,14 +204,14 @@ export class CollisionIndex {
         circlePixelDiameter: number,
         textPixelPadding: number,
         translation: [number, number],
-        getElevation: (x: number, y: number) => number
+        getElevation: GetElevation | undefined
     ): PlacedCircles {
         const placedCollisionCircles = [];
 
         const tileUnitAnchorPoint = new Point(symbol.anchorX, symbol.anchorY);
-        const perspectiveRatio = this.getPerspectiveRatio(tileUnitAnchorPoint.x, tileUnitAnchorPoint.y, unwrappedTileID, getElevation);
+        const perspectiveRatio = this.getPerspectiveRatio(tileUnitAnchorPoint.x, tileUnitAnchorPoint.y, unwrappedTileID, getElevation?.(tileUnitAnchorPoint.x, tileUnitAnchorPoint.y));
 
-        const labelPlaneFontSize = pitchWithMap ? (fontSize * this.transform.getPitchedTextCorrection(symbol.anchorX, symbol.anchorY, unwrappedTileID) / perspectiveRatio) : fontSize * perspectiveRatio;
+        const labelPlaneFontSize = pitchWithMap ? (fontSize * getCameraMath(this.projectedCamera).getPitchedTextCorrection(this.projectedCamera, symbol.anchorX, symbol.anchorY, unwrappedTileID) / perspectiveRatio) : fontSize * perspectiveRatio;
         const labelPlaneFontScale = labelPlaneFontSize / ONE_EM;
 
         const projectionCache = {projections: {}, offsets: {}, cachedAnchorPoint: undefined, anyProjectionOccluded: false};
@@ -217,11 +224,11 @@ export class CollisionIndex {
             lineVertexArray,
             pitchWithMap,
             projectionCache,
-            transform: this.transform,
+            projectedCamera: this.projectedCamera,
             tileAnchorPoint: tileUnitAnchorPoint,
             unwrappedTileID,
-            width: this.transform.width,
-            height: this.transform.height,
+            width: this.projectedCamera.width,
+            height: this.projectedCamera.height,
             translation
         };
 
@@ -249,7 +256,7 @@ export class CollisionIndex {
             const first = firstAndLastGlyph.first;
             const last = firstAndLastGlyph.last;
 
-            let projectedPath: Array<Point> = [];
+            let projectedPath: Point[] = [];
             for (let i = first.path.length - 1; i >= 1; i--) {
                 projectedPath.push(first.path[i]);
             }
@@ -327,8 +334,8 @@ export class CollisionIndex {
                     const x2 = centerX + radius;
                     const y2 = centerY + radius;
 
-                    entirelyOffscreen = entirelyOffscreen && this.isOffscreen(x1, y1, x2, y2);
-                    inGrid = inGrid || this.isInsideGrid(x1, y1, x2, y2);
+                    entirelyOffscreen &&= this.isOffscreen(x1, y1, x2, y2);
+                    inGrid ||= this.isInsideGrid(x1, y1, x2, y2);
 
                     if (overlapMode !== 'always' && this.grid.hitTestCircle(centerX, centerY, radius, overlapMode, collisionGroupPredicate)) {
                         // Don't early exit if we're showing the debug circles because we still want to calculate
@@ -353,7 +360,7 @@ export class CollisionIndex {
         };
     }
 
-    projectPathToScreenSpace(projectedPath: Array<Point>, projectionContext: SymbolProjectionContext): Array<PointProjection> {
+    projectPathToScreenSpace(projectedPath: Point[], projectionContext: SymbolProjectionContext): PointProjection[] {
         const screenSpacePath = projectPathSpecialProjection(projectedPath, projectionContext);
         // We don't want to generate screenspace collision circles for parts of the line that
         // are occluded by the planet itself. Find the longest segment of the path that is
@@ -366,7 +373,7 @@ export class CollisionIndex {
      * symbols on the map, we use the CollisionIndex to look up the symbol part of
      * `queryRenderedFeatures`.
      */
-    queryRenderedSymbols(viewportQueryGeometry: Array<Point>) {
+    queryRenderedSymbols(viewportQueryGeometry: Point[]): Record<number, number[]> {
         if (viewportQueryGeometry.length === 0 || (this.grid.keysLength() === 0 && this.ignoredGrid.keysLength() === 0)) {
             return {};
         }
@@ -421,14 +428,14 @@ export class CollisionIndex {
         return result;
     }
 
-    insertCollisionBox(collisionBox: Array<number>, overlapMode: OverlapMode, ignorePlacement: boolean, bucketInstanceId: number, featureIndex: number, collisionGroupID: number) {
+    insertCollisionBox(collisionBox: number[], overlapMode: OverlapMode, ignorePlacement: boolean, bucketInstanceId: number, featureIndex: number, collisionGroupID: number): void {
         const grid = ignorePlacement ? this.ignoredGrid : this.grid;
 
         const key = {bucketInstanceId, featureIndex, collisionGroupID, overlapMode};
         grid.insert(key, collisionBox[0], collisionBox[1], collisionBox[2], collisionBox[3]);
     }
 
-    insertCollisionCircles(collisionCircles: Array<number>, overlapMode: OverlapMode, ignorePlacement: boolean, bucketInstanceId: number, featureIndex: number, collisionGroupID: number) {
+    insertCollisionCircles(collisionCircles: number[], overlapMode: OverlapMode, ignorePlacement: boolean, bucketInstanceId: number, featureIndex: number, collisionGroupID: number): void {
         const grid = ignorePlacement ? this.ignoredGrid : this.grid;
 
         const key = {bucketInstanceId, featureIndex, collisionGroupID, overlapMode};
@@ -437,14 +444,20 @@ export class CollisionIndex {
         }
     }
 
-    projectAndGetPerspectiveRatio(x: number, y: number, unwrappedTileID: UnwrappedTileID, getElevation?: (x: number, y: number) => number, simpleProjectionMatrix?: mat4) {
+    projectAndGetPerspectiveRatio(x: number, y: number, unwrappedTileID: UnwrappedTileID, elevation?: number, simpleProjectionMatrix?: mat4): {
+        x: number;
+        y: number;
+        perspectiveRatio: number;
+        isOccluded: boolean;
+        signedDistanceFromCamera: number;
+    } {
         if (simpleProjectionMatrix) {
-            // This branch is a fast-path for mercator transform.
-            // The code here is a copy of MercatorTransform.projectTileCoordinates, slightly modified for extra performance.
+            // This branch is a fast-path for mercator.
+            // The code here is a copy of the mercator `projectTileCoordinates`, slightly modified for extra performance.
             // This has a huge impact for some reason.
             let pos;
-            if (getElevation) { // slow because of handle z-index
-                pos = [x, y, getElevation(x, y), 1] as vec4;
+            if (elevation != null) { // slow because of handle z-index
+                pos = [x, y, elevation, 1] as vec4;
                 vec4.transformMat4(pos, pos, simpleProjectionMatrix);
             } else { // fast because of ignore z-index
                 pos = [x, y, 0, 1] as vec4;
@@ -452,38 +465,38 @@ export class CollisionIndex {
             }
             const w = pos[3];
             return {
-                x: (((pos[0] / w + 1) / 2) * this.transform.width) + viewportPadding,
-                y: (((-pos[1] / w + 1) / 2) * this.transform.height) + viewportPadding,
-                perspectiveRatio: 0.5 + 0.5 * (this.transform.cameraToCenterDistance / w),
+                x: (((pos[0] / w + 1) / 2) * this.projectedCamera.width) + viewportPadding,
+                y: (((-pos[1] / w + 1) / 2) * this.projectedCamera.height) + viewportPadding,
+                perspectiveRatio: 0.5 + 0.5 * (this.projectedCamera.cameraToCenterDistance / w),
                 isOccluded: false,
                 signedDistanceFromCamera: w
             };
         } else {
-            const projected = this.transform.projectTileCoordinates(x, y, unwrappedTileID, getElevation);
+            const projected = getCameraMath(this.projectedCamera).projectTileCoordinates(this.projectedCamera, x, y, unwrappedTileID, elevation);
             return {
-                x: (((projected.point.x + 1) / 2) * this.transform.width) + viewportPadding,
-                y: (((-projected.point.y + 1) / 2) * this.transform.height) + viewportPadding,
+                x: (((projected.point.x + 1) / 2) * this.projectedCamera.width) + viewportPadding,
+                y: (((-projected.point.y + 1) / 2) * this.projectedCamera.height) + viewportPadding,
                 // See perspective ratio comment in symbol_sdf.vertex
                 // We're doing collision detection in viewport space so we need
                 // to scale down boxes in the distance
-                perspectiveRatio: 0.5 + 0.5 * (this.transform.cameraToCenterDistance / projected.signedDistanceFromCamera),
+                perspectiveRatio: 0.5 + 0.5 * (this.projectedCamera.cameraToCenterDistance / projected.signedDistanceFromCamera),
                 isOccluded: projected.isOccluded,
                 signedDistanceFromCamera: projected.signedDistanceFromCamera
             };
         }
     }
 
-    getPerspectiveRatio(x: number, y: number, unwrappedTileID: UnwrappedTileID, getElevation?: (x: number, y: number) => number): number {
+    getPerspectiveRatio(x: number, y: number, unwrappedTileID: UnwrappedTileID, elevation?: number): number {
         // We don't care about the actual projected point, just its W component.
-        const projected = this.transform.projectTileCoordinates(x, y, unwrappedTileID, getElevation);
-        return 0.5 + 0.5 * (this.transform.cameraToCenterDistance / projected.signedDistanceFromCamera);
+        const projected = getCameraMath(this.projectedCamera).projectTileCoordinates(this.projectedCamera, x, y, unwrappedTileID, elevation);
+        return 0.5 + 0.5 * (this.projectedCamera.cameraToCenterDistance / projected.signedDistanceFromCamera);
     }
 
-    isOffscreen(x1: number, y1: number, x2: number, y2: number) {
+    isOffscreen(x1: number, y1: number, x2: number, y2: number): boolean {
         return x2 < viewportPadding || x1 >= this.screenRightBoundary || y2 < viewportPadding || y1 > this.screenBottomBoundary;
     }
 
-    isInsideGrid(x1: number, y1: number, x2: number, y2: number) {
+    isInsideGrid(x1: number, y1: number, x2: number, y2: number): boolean {
         return x2 >= 0 && x1 < this.gridRightBoundary && y2 >= 0 && y1 < this.gridBottomBoundary;
     }
 
@@ -492,8 +505,8 @@ export class CollisionIndex {
     * Use this function to render e.g. collision circles on the screen.
     *   example transformation: clipPos = glCoordMatrix * viewportMatrix * circle_pos
     */
-    getViewportMatrix() {
-        const m = mat4.identity([] as any);
+    getViewportMatrix(): mat4 {
+        const m = mat4.identity([]);
         mat4.translate(m, m, [-viewportPadding, -viewportPadding, 0.0]);
         return m;
     }
@@ -510,9 +523,11 @@ export class CollisionIndex {
         rotateWithMap: boolean,
         translation: [number, number],
         projectedPoint: {x: number; y: number; perspectiveRatio: number; signedDistanceFromCamera: number},
-        getElevation?: (x: number, y: number) => number,
+        getElevation?: GetElevation,
         shift?: Point,
         simpleProjectionMatrix?: mat4,
+        heightOffset: number = 0,
+        heightAnchorGround: boolean = true,
     ): ProjectedBox {
         // These vectors are valid both for screen space viewport-rotation-aligned texts and for pitch-align: map texts that are map-rotation-aligned.
         let vecEastX = 1;
@@ -529,7 +544,7 @@ export class CollisionIndex {
                 translatedAnchorX + 1,
                 translatedAnchorY,
                 unwrappedTileID,
-                getElevation,
+                getSymbolElevation(getElevation, translatedAnchorX + 1, translatedAnchorY, heightOffset, heightAnchorGround),
                 simpleProjectionMatrix,
             );
             const toEastX = projectedEast.x - projectedPoint.x;
@@ -543,7 +558,7 @@ export class CollisionIndex {
             vecSouthY = cos;
         } else if (!rotateWithMap && pitchWithMap) {
             // Handles pitch-align: map texts that are always aligned with the viewport's X axis.
-            const skew = getTileSkewVectors(this.transform);
+            const skew = getTileSkewVectors(this.projectedCamera);
             vecEastX = skew.vecEast[0];
             vecEastY = skew.vecEast[1];
             vecSouthX = skew.vecSouth[0];
@@ -560,9 +575,9 @@ export class CollisionIndex {
             basePointX = translatedAnchorX;
             basePointY = translatedAnchorY;
 
-            const zoomFraction = this.transform.zoom - tileID.overscaledZ;
+            const zoomFraction = this.projectedCamera.zoom - tileID.overscaledZ;
             distanceMultiplier = Math.pow(2, -zoomFraction);
-            distanceMultiplier *= this.transform.getPitchedTextCorrection(translatedAnchorX, translatedAnchorY, unwrappedTileID);
+            distanceMultiplier *= getCameraMath(this.projectedCamera).getPitchedTextCorrection(this.projectedCamera, translatedAnchorX, translatedAnchorY, unwrappedTileID);
 
             // This next correction can't be applied when variable anchors are in use.
             if (!shift) {
@@ -571,7 +586,7 @@ export class CollisionIndex {
                 // which is equivalent to the non-pitchWithMap branch of the GLSL code.
                 // Here, we compute and apply the pitchWithMap branch.
                 // See the computation of `perspective_ratio` in the symbol vertex shaders for the GLSL code.
-                const distanceRatio = projectedPoint.signedDistanceFromCamera / this.transform.cameraToCenterDistance;
+                const distanceRatio = projectedPoint.signedDistanceFromCamera / this.projectedCamera.cameraToCenterDistance;
                 const perspectiveRatio = clamp(0.5 + 0.5 * distanceRatio, 0.0, 4.0); // Same clamp as what is used in the shader.
                 distanceMultiplier *= perspectiveRatio;
             }
@@ -606,7 +621,7 @@ export class CollisionIndex {
             {offsetX: offsetXmin,  offsetY: offsetYhalf}
         ];
 
-        let points: Array<Point> = [];
+        let points: Point[] = [];
 
         for (const {offsetX, offsetY} of offsetsArray) {
             points.push(new Point(
@@ -619,7 +634,7 @@ export class CollisionIndex {
         let anyPointVisible = false;
 
         if (pitchWithMap) {
-            const projected = points.map(p => this.projectAndGetPerspectiveRatio(p.x, p.y, unwrappedTileID, getElevation, simpleProjectionMatrix));
+            const projected = points.map(p => this.projectAndGetPerspectiveRatio(p.x, p.y, unwrappedTileID, getSymbolElevation(getElevation, p.x, p.y, heightOffset, heightAnchorGround), simpleProjectionMatrix));
 
             // Is at least one of the projected points NOT behind the horizon?
             anyPointVisible = projected.some(p => !p.isOccluded);

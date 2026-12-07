@@ -1,9 +1,7 @@
 import Point from '@mapbox/point-geometry';
-
-import {DOM} from '../../util/dom';
-import {type DragMoveHandler, type DragPanResult, type DragRotateResult, type DragPitchResult, DragHandler, type DragRollResult} from './drag_handler';
-import {MouseMoveStateManager} from './drag_move_state_manager';
-import {getAngleDelta} from '../../util/util';
+import {type DragMoveHandler, type DragPanResult, type DragRotateResult, type DragPitchResult, DragHandler, type DragRollResult} from './drag_handler.ts';
+import {MouseMoveStateManager} from './drag_move_state_manager.ts';
+import {getAngleDelta} from '../../util/util.ts';
 
 /**
  * `MousePanHandler` allows the user to pan the map by clicking and dragging
@@ -25,7 +23,13 @@ export interface MouseRollHandler extends DragMoveHandler<DragRollResult, MouseE
 const LEFT_BUTTON = 0;
 const RIGHT_BUTTON = 2;
 
-const assignEvents = (handler: DragHandler<DragPanResult, MouseEvent>) => {
+/** Gives a move around the pointer the drag's start point as its `around`, but not a move without a change, which would make the handler active. */
+function aroundDragStart<T extends DragRotateResult | DragPitchResult | DragRollResult>(result: T, around: 'center' | 'pointer', startPoint: Point): T {
+    if (around === 'center' || !(result.bearingDelta || result.pitchDelta || result.rollDelta)) return result;
+    return {...result, around: startPoint};
+}
+
+const assignEvents = <T extends DragPanResult | DragRotateResult | DragPitchResult | DragRollResult>(handler: DragHandler<T, MouseEvent>): void => {
     handler.mousedown = handler.dragStart;
     handler.mousemoveWindow = handler.dragMove;
     handler.mouseup = handler.dragEnd;
@@ -34,46 +38,62 @@ const assignEvents = (handler: DragHandler<DragPanResult, MouseEvent>) => {
     };
 };
 
+/**
+ * Creates the handler that pans the map with a left button drag.
+ *
+ * A drag with `Ctrl` held is also accepted. When the rotate or pitch handler is enabled, it moves first
+ * (it is added before this handler) and blocks this one, so `Ctrl` + drag rotates as before. When both are
+ * disabled, nothing blocks this handler and the drag pans. A drag with `Ctrl` held becomes active on its
+ * first move rather than on mousedown, so that a `Ctrl` + click (a right click on macOS) does not block
+ * the `contextmenu` event.
+ */
 export function generateMousePanHandler({enable, clickTolerance}: {
     clickTolerance: number;
     enable?: boolean;
 }): MousePanHandler {
     const mouseMoveStateManager = new MouseMoveStateManager({
-        checkCorrectEvent: (e: MouseEvent) => DOM.mouseButton(e) === LEFT_BUTTON && !e.ctrlKey,
+        checkCorrectEvent: (e: MouseEvent) => e.button === LEFT_BUTTON,
     });
     return new DragHandler<DragPanResult, MouseEvent>({
         clickTolerance,
         move: (lastPoint: Point, point: Point) =>
             ({around: point, panDelta: point.sub(lastPoint)}),
-        activateOnStart: true,
+        activateOnStart: (e: MouseEvent) => !e.ctrlKey,
         moveStateManager: mouseMoveStateManager,
         enable,
         assignEvents,
     });
 };
 
-export function generateMouseRotationHandler({enable, clickTolerance, aroundCenter = true, minPixelCenterThreshold = 100, rotateDegreesPerPixelMoved = 0.8}: {
+export function generateMouseRotationHandler({enable, clickTolerance, minPixelCenterThreshold = 100, rotateSpeed = 0.8}: {
     clickTolerance: number;
     enable?: boolean;
-    aroundCenter?: boolean;
     minPixelCenterThreshold?: number;
-    rotateDegreesPerPixelMoved?: number;
-}, getCenter: () => Point): MouseRotateHandler {
+    /**
+     * Degrees the bearing changes per pixel of horizontal drag.
+     * @defaultValue 0.8
+     */
+    rotateSpeed?: number;
+}, getCenter: () => Point, getAround?: () => 'center' | 'pointer', getMovement?: () => 'circular' | 'linear'): MouseRotateHandler {
     const mouseMoveStateManager = new MouseMoveStateManager({
         checkCorrectEvent: (e: MouseEvent): boolean =>
-            (DOM.mouseButton(e) === LEFT_BUTTON && e.ctrlKey) ||
-            (DOM.mouseButton(e) === RIGHT_BUTTON && !e.ctrlKey),
+            (e.button === LEFT_BUTTON && e.ctrlKey) ||
+            (e.button === RIGHT_BUTTON && !e.ctrlKey),
     });
     return new DragHandler<DragRotateResult, MouseEvent>({
         clickTolerance,
-        move: (lastPoint: Point, currentPoint: Point) => {
+        move: (lastPoint: Point, currentPoint: Point, startPoint: Point) => {
+            if (getAround?.() === 'pointer') {
+                return aroundDragStart({bearingDelta: (currentPoint.x - lastPoint.x) * rotateSpeed}, 'pointer', startPoint);
+            }
             const center = getCenter();
-            if (aroundCenter && Math.abs(center.y - lastPoint.y) > minPixelCenterThreshold) {
+            const isCircular = (getMovement?.() ?? 'circular') === 'circular';
+            if (isCircular && Math.abs(center.y - lastPoint.y) > minPixelCenterThreshold) {
                 // Avoid rotation related to y axis since it is "saved" for pitch
                 return {bearingDelta: getAngleDelta(new Point(lastPoint.x, currentPoint.y), currentPoint, center)};
             }
-            let bearingDelta = (currentPoint.x - lastPoint.x) * rotateDegreesPerPixelMoved;
-            if (aroundCenter && currentPoint.y < center.y) {
+            let bearingDelta = (currentPoint.x - lastPoint.x) * rotateSpeed;
+            if (isCircular && currentPoint.y < center.y) {
                 bearingDelta = -bearingDelta;
             }
             return {bearingDelta};
@@ -86,20 +106,24 @@ export function generateMouseRotationHandler({enable, clickTolerance, aroundCent
     });
 };
 
-export function generateMousePitchHandler({enable, clickTolerance, pitchDegreesPerPixelMoved = -0.5}: {
+export function generateMousePitchHandler({enable, clickTolerance, pitchSpeed = -0.5}: {
     clickTolerance: number;
-    pitchDegreesPerPixelMoved?: number;
+    /**
+     * Degrees the pitch changes per pixel of vertical drag.
+     * @defaultValue -0.5
+     */
+    pitchSpeed?: number;
     enable?: boolean;
-}): MousePitchHandler {
+}, getAround?: () => 'center' | 'pointer'): MousePitchHandler {
     const mouseMoveStateManager = new MouseMoveStateManager({
         checkCorrectEvent: (e: MouseEvent): boolean =>
-            (DOM.mouseButton(e) === LEFT_BUTTON && e.ctrlKey) ||
-            (DOM.mouseButton(e) === RIGHT_BUTTON),
+            (e.button === LEFT_BUTTON && e.ctrlKey) ||
+            (e.button === RIGHT_BUTTON),
     });
     return new DragHandler<DragPitchResult, MouseEvent>({
         clickTolerance,
-        move: (lastPoint: Point, point: Point) => 
-            ({pitchDelta: (point.y - lastPoint.y) * pitchDegreesPerPixelMoved}),
+        move: (lastPoint: Point, point: Point, startPoint: Point) =>
+            aroundDragStart({pitchDelta: (point.y - lastPoint.y) * pitchSpeed}, getAround?.() ?? 'center', startPoint),
         // prevent browser context menu when necessary; we don't allow it with rotation
         // because we can't discern rotation gesture start from contextmenu on Mac
         moveStateManager: mouseMoveStateManager,
@@ -112,20 +136,20 @@ export function generateMouseRollHandler({enable, clickTolerance, rollDegreesPer
     clickTolerance: number;
     rollDegreesPerPixelMoved?: number;
     enable?: boolean;
-}, getCenter: () => Point): MouseRollHandler {
+}, getCenter: () => Point, getAround?: () => 'center' | 'pointer'): MouseRollHandler {
     const mouseMoveStateManager = new MouseMoveStateManager({
         checkCorrectEvent: (e: MouseEvent): boolean =>
-            (DOM.mouseButton(e) === RIGHT_BUTTON && e.ctrlKey),
+            (e.button === RIGHT_BUTTON && e.ctrlKey),
     });
     return new DragHandler<DragRollResult, MouseEvent>({
         clickTolerance,
-        move: (lastPoint: Point, currentPoint: Point) => {
+        move: (lastPoint: Point, currentPoint: Point, startPoint: Point) => {
             const center = getCenter();
             let rollDelta = (currentPoint.x - lastPoint.x) * rollDegreesPerPixelMoved;
             if (currentPoint.y < center.y) {
                 rollDelta = -rollDelta;
             }
-            return {rollDelta};
+            return aroundDragStart({rollDelta}, getAround?.() ?? 'center', startPoint);
         },
         // prevent browser context menu when necessary; we don't allow it with roll
         // because we can't discern roll gesture start from contextmenu on Mac

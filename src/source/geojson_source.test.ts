@@ -1,32 +1,36 @@
-import {describe, test, expect, vi, beforeEach} from 'vitest';
-import {Tile} from '../tile/tile';
-import {OverscaledTileID} from '../tile/tile_id';
-import {GeoJSONSource, type GeoJSONSourceShouldReloadTileOptions, type GeoJSONSourceOptions} from './geojson_source';
-import {EXTENT} from '../data/extent';
-import {LngLat} from '../geo/lng_lat';
-import {extend} from '../util/util';
-import {SubdivisionGranularitySetting} from '../render/subdivision_granularity_settings';
-import {MercatorTransform} from '../geo/projection/mercator_transform';
-import {sleep, waitForEvent} from '../util/test/util';
-import {type ActorMessage, type ClusterIDAndSource, type GeoJSONWorkerSourceLoadDataResult, MessageType} from '../util/actor_messages';
-import type {IReadonlyTransform} from '../geo/transform_interface';
-import type {Dispatcher} from '../util/dispatcher';
-import type {RequestManager} from '../util/request_manager';
-import type {IActor} from '../util/actor';
-import type {MapSourceDataEvent} from '../ui/events';
-import type {GeoJSONSourceDiff, UpdateableGeoJSON} from './geojson_source_diff';
+import {afterEach, describe, test, expect, vi, beforeEach} from 'vitest';
+import {Tile} from '../tile/tile.ts';
+import {OverscaledTileID} from '../tile/tile_id.ts';
+import {GeoJSONSource, type GeoJSONSourceShouldReloadTileOptions, type GeoJSONSourceOptions} from './geojson_source.ts';
+import {EXTENT} from '../data/extent.ts';
+import {beforeMapTest, createMap, createPolarStereographicCrs, getWrapDispatcher, sleep, waitForEvent, waitForMetadataEvent} from '../util/test/util.ts';
+import {AbortError} from '../util/abort_error.ts';
+import {type ActorMessage, type ClusterIDAndSource, type GeoJSONWorkerSourceLoadDataResult, MessageType} from '../util/actor_messages.ts';
+import {identityCrs, type CRS} from '../geo/projection/crs.ts';
+import {addProjection, removeProjection} from '../geo/projection/projection_crud.ts';
+import {MercatorProjection} from '../geo/projection/mercator_projection.ts';
 
-const wrapDispatcher = (dispatcher: IActor) => {
-    return {
-        getActor() {
-            return dispatcher;
-        }
-    } as Dispatcher;
-};
+import type {RequestManager} from '../util/request_manager.ts';
+import type {MapSourceDataEvent} from '../ui/events.ts';
+import type {GeoJSONSourceDiff, UpdateableGeoJSON} from './geojson_source_diff.ts';
+import type {LoadGeoJSONParameters} from './geojson_worker_source.ts';
+import type {Map} from '../ui/map.ts';
+
+const wrapDispatcher = getWrapDispatcher();
 
 const mockDispatcher = wrapDispatcher({
     sendAsync() { return Promise.resolve({}); }
 });
+
+function createSource(opts?: Partial<GeoJSONSourceOptions>) {
+    return new GeoJSONSource('id', {...opts, data: {}} as GeoJSONSourceOptions, wrapDispatcher({
+        sendAsync(_message) {
+            return new Promise((resolve) => {
+                setTimeout(() => resolve({}), 0);
+            });
+        }
+    }), undefined);
+}
 
 const hawkHill = {
     'type': 'FeatureCollection',
@@ -65,7 +69,7 @@ const hawkHill = {
 describe('GeoJSONSource.constructor', () => {
     const mapStub = {
         _requestManager: {
-            transformRequest: (url) => { return {url}; }
+            transformRequest: (url: string) => ({url})
         }
     } as any;
     test('warn if maxzoom <= clusterMaxZoom', () => {
@@ -93,31 +97,15 @@ describe('GeoJSONSource.constructor', () => {
 });
 
 describe('GeoJSONSource.setData', () => {
-    function createSource(opts?) {
-        opts = opts || {};
-        opts = extend(opts, {data: {}});
-        return new GeoJSONSource('id', opts, wrapDispatcher({
-            sendAsync(_message) {
-                return new Promise((resolve) => {
-                    setTimeout(() => resolve({}), 0);
-                });
-            }
-        }), undefined);
-    }
-
-    test('returns self', () => {
-        const source = createSource();
-        expect(source.setData({} as GeoJSON.GeoJSON)).toBe(source);
-    });
-
     test('fires "data" event', async () => {
         const source = createSource();
         const loadPromise = source.once('data');
         source.load();
-        await loadPromise;
+        await expect(loadPromise).resolves.toBeDefined();
+
         const setDataPromise = source.once('data');
         source.setData({} as GeoJSON.GeoJSON);
-        await setDataPromise;
+        await expect(setDataPromise).resolves.toBeDefined();
     });
 
     test('fires "dataloading" event', async () => {
@@ -140,25 +128,54 @@ describe('GeoJSONSource.setData', () => {
         await expect(promise).resolves.toBeDefined();
     });
 
-    test('respects collectResourceTiming parameter on source', () => {
-        const source = createSource({collectResourceTiming: true});
+    test('respects collectResourceTiming parameter on source', async () => {
+        const spy = vi.fn();
+        const source = new GeoJSONSource('id', {collectResourceTiming: true} as any, wrapDispatcher({
+            sendAsync(message: ActorMessage<MessageType>) {
+                return new Promise((resolve, reject) => {
+                    if (message.type === MessageType.loadData) {
+                        setTimeout(() => resolve({} as any), 0);
+                        spy(message);
+                    } else {
+                        reject(new Error(`MessageType.loadData is expected but got ${message.type}`));
+                    }
+                });
+            }
+        }), undefined);
         source.map = {
             _requestManager: {
-                transformRequest: (url) => { return {url}; }
+                transformRequest: (url:string) => ({url})
             } as any as RequestManager
         } as any;
-        const spy = vi.fn();
-        source.actor.sendAsync = (message: ActorMessage<MessageType>) => {
-            return new Promise((resolve) => {
-                if (message.type === MessageType.loadData) {
-                    expect((message.data as any).request.collectResourceTiming).toBeTruthy();
-                    setTimeout(() => resolve({} as any), 0);
-                    spy();
-                }
-            });
-        };
         source.setData('http://localhost/nonexistent');
-        expect(spy).toHaveBeenCalled();
+        await sleep(0);
+        expect(spy).toHaveBeenCalledTimes(1);
+        expect(spy.mock.calls[0][0].data.request.collectResourceTiming).toBeTruthy();
+    });
+
+    test('respects collectResourceTiming parameter on source (async transformRequest)', async () => {
+        const spy = vi.fn();
+        const timing = {name: 'http://localhost/nonexistent'} as PerformanceResourceTiming;
+        const source = new GeoJSONSource('id', {collectResourceTiming: true} as any, wrapDispatcher({
+            sendAsync(message: ActorMessage<MessageType>) {
+                return new Promise((resolve) => {
+                    if (message.type === MessageType.loadData) {
+                        spy(message);
+                        resolve({resourceTiming: {id: [timing]}} as any);
+                    }
+                });
+            }
+        }), undefined);
+        source.map = {
+            _requestManager: {
+                transformRequest: async (url: string) => ({url})
+            } as any as RequestManager
+        } as any;
+        const content = waitForEvent(source, 'data', (e: MapSourceDataEvent) => e.sourceDataType === 'content');
+        await source.setData('http://localhost/nonexistent');
+        expect(spy).toHaveBeenCalledTimes(1);
+        expect(spy.mock.calls[0][0].data.request.collectResourceTiming).toBeTruthy();
+        expect((await content).resourceTiming).toEqual([timing]);
     });
 
     test('only marks source as loaded when there are no pending loads', async () => {
@@ -171,6 +188,25 @@ describe('GeoJSONSource.setData', () => {
         const setDataPromise2 = source.once('data');
         await setDataPromise2;
         expect(source.loaded()).toBeTruthy();
+    });
+
+    test('resolves the returned promise only after the queued update completes', async () => {
+        const spy = vi.fn();
+        const source = new GeoJSONSource('id', {data: {}} as any, wrapDispatcher({
+            sendAsync(message) {
+                return new Promise((resolve) => {
+                    setTimeout(() => { spy(message); resolve({}); }, 0);
+                });
+            }
+        }), undefined);
+
+        const firstPromise = source.setData({} as GeoJSON.GeoJSON);
+        const secondPromise = source.setData({} as GeoJSON.GeoJSON);
+
+        await secondPromise;
+        expect(spy).toHaveBeenCalledTimes(2);
+        expect(source.loaded()).toBeTruthy();
+        await firstPromise;
     });
 
     test('marks source as not loaded before firing "dataloading" event', async () => {
@@ -203,71 +239,266 @@ describe('GeoJSONSource.setData', () => {
         expect(source.loaded()).toBeTruthy();
     });
 
-    test('setData with waitForCompletion=true returns promise that resolves to this', async () => {
-        const source = new GeoJSONSource('id', {} as any, wrapDispatcher({
-            sendAsync(_message: ActorMessage<MessageType>) {
-                return new Promise((resolve) => {
-                    setTimeout(() => resolve({abandoned: true} as GeoJSONWorkerSourceLoadDataResult), 0);
-                });
+    test('does not apply a diff sent before a setData call to the data that call set', async () => {
+        const answers: Array<() => void> = [];
+        const source = new GeoJSONSource('id', {data: {type: 'FeatureCollection', features: []}} as GeoJSONSourceOptions, wrapDispatcher({
+            sendAsync() {
+                return new Promise((resolve) => answers.push(() => resolve({})));
             }
         }), undefined);
-        const result = source.setData({} as GeoJSON.GeoJSON, true);
-        expect(result).toBeInstanceOf(Promise);
+        const errorSpy = vi.fn();
+        source.on('error', errorSpy);
+
+        source.load();
+        await sleep(0);
+        answers.shift()();
+        await sleep(0);
+        source.updateData({add: [{type: 'Feature', id: 1, properties: {}, geometry: {type: 'Point', coordinates: [0, 0]}}]});
+        const done = source.setData(hawkHill);
+        await sleep(0);
+        answers.shift()();
+        await sleep(0);
+        answers.shift()();
+        await done;
+
+        expect(errorSpy).not.toHaveBeenCalled();
+        await expect(source.getData()).resolves.toBe(hawkHill);
+    });
+});
+
+describe('GeoJSONSource.loadTile', () => {
+    const mapStub = {
+        getPixelRatio() { return 1; },
+        showCollisionBoxes: false,
+        style: {projection: new MercatorProjection()}
+    } as any;
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    test('swallows an AbortError from the worker request', async () => {
+        const source = new GeoJSONSource('id', {data: {}} as GeoJSONSourceOptions, wrapDispatcher({
+            sendAsync() {
+                return Promise.reject(new AbortError());
+            }
+        }), undefined);
+        source.map = mapStub;
+
+        const tile = new Tile(new OverscaledTileID(0, 0, 0, 0, 0), source.tileSize);
+        const loadVectorDataSpy = vi.spyOn(tile, 'loadVectorData');
+
+        await expect(source.loadTile(tile)).resolves.toBeUndefined();
+        expect(loadVectorDataSpy).not.toHaveBeenCalled();
+        expect(tile.abortController).toBeUndefined();
+    });
+
+    test('swallows a worker error when the tile was aborted', async () => {
+        const tile = new Tile(new OverscaledTileID(0, 0, 0, 0, 0), 512);
+        const source = new GeoJSONSource('id', {data: {}} as GeoJSONSourceOptions, wrapDispatcher({
+            sendAsync() {
+                tile.aborted = true;
+                return Promise.reject(new Error('worker error'));
+            }
+        }), undefined);
+        source.map = mapStub;
+
+        const loadVectorDataSpy = vi.spyOn(tile, 'loadVectorData');
+
+        await expect(source.loadTile(tile)).resolves.toBeUndefined();
+        expect(loadVectorDataSpy).not.toHaveBeenCalled();
+        expect(tile.abortController).toBeUndefined();
+    });
+
+    test('rethrows a non-abort error from the worker request', async () => {
+        const source = new GeoJSONSource('id', {data: {}} as GeoJSONSourceOptions, wrapDispatcher({
+            sendAsync() {
+                return Promise.reject(new Error('worker error'));
+            }
+        }), undefined);
+        source.map = mapStub;
+
+        const tile = new Tile(new OverscaledTileID(0, 0, 0, 0, 0), source.tileSize);
+        const loadVectorDataSpy = vi.spyOn(tile, 'loadVectorData');
+
+        await expect(source.loadTile(tile)).rejects.toThrow('worker error');
+        expect(loadVectorDataSpy).not.toHaveBeenCalled();
+        expect(tile.abortController).toBeUndefined();
+    });
+
+    test('reloads a tile that was loaded before', async () => {
+        const spy = vi.fn();
+        const source = new GeoJSONSource('id', {data: {}} as GeoJSONSourceOptions, wrapDispatcher({
+            sendAsync(message: ActorMessage<MessageType>) {
+                spy(message.type);
+                return Promise.resolve({});
+            }
+        }), undefined);
+        source.map = mapStub;
+
+        const tile = new Tile(new OverscaledTileID(0, 0, 0, 0, 0), source.tileSize);
+        vi.spyOn(tile, 'loadVectorData').mockImplementation(() => {});
+
+        await source.loadTile(tile);
+        await source.loadTile(tile);
+
+        expect(spy.mock.calls).toEqual([[MessageType.loadTile], [MessageType.reloadTile]]);
+    });
+
+    test('is cancelled by abortTile while the worker is loading it', async () => {
+        let signal: AbortSignal;
+        const answers: Array<() => void> = [];
+        const source = new GeoJSONSource('id', {data: {}} as GeoJSONSourceOptions, wrapDispatcher({
+            sendAsync(_message, abortController: AbortController) {
+                signal = abortController.signal;
+                return new Promise((resolve) => answers.push(() => resolve({})));
+            }
+        }), undefined);
+        source.map = mapStub;
+
+        const tile = new Tile(new OverscaledTileID(0, 0, 0, 0, 0), source.tileSize);
+        const loadVectorDataSpy = vi.spyOn(tile, 'loadVectorData');
+
+        const loading = source.loadTile(tile);
+        await sleep(0);
+        await source.abortTile(tile);
+        answers.shift()();
+
+        expect(signal.aborted).toBe(true);
+        expect(tile.aborted).toBe(true);
+        await expect(loading).resolves.toBeUndefined();
+        expect(loadVectorDataSpy).not.toHaveBeenCalled();
+    });
+});
+
+describe('GeoJSONSource in a registered projection', () => {
+    const planarCrs: CRS = {
+        name: 'EPSG:test',
+        projection: {forward: position => position, inverse: position => position},
+        tileMatrixSet: {origin: [-1000, 1000], extentAtZoom0: 2000}
+    };
+    const polarCrs: CRS = {...createPolarStereographicCrs(), definition: 'PROJCS["test:polar"]'};
+
+    afterEach(() => {
+        removeProjection(planarCrs.name);
+        removeProjection(polarCrs.name);
+        vi.restoreAllMocks();
+    });
+
+    async function loadSourceInProjection(projectionName: string) {
+        beforeMapTest();
+        const map = createMap({style: {version: 8, sources: {}, layers: [], projection: {type: projectionName}}});
+        await map.once('style.load');
+        const sent: LoadGeoJSONParameters[] = [];
+        const source = new GeoJSONSource('id', {data: {type: 'FeatureCollection', features: []}} as GeoJSONSourceOptions, wrapDispatcher({
+            sendAsync(message: ActorMessage<any>) {
+                sent.push(message.data);
+                return Promise.resolve({});
+            }
+        }), undefined);
+        source.map = map;
+        source.load();
+        return {source, sent};
+    }
+
+    test('sends the built-in identity projection to the worker without a definition', async () => {
+        const {source, sent} = await loadSourceInProjection('identity');
+        await waitForMetadataEvent(source);
+
+        expect(sent[0].crs).toEqual({name: 'identity', definition: undefined, tileMatrixSet: identityCrs.tileMatrixSet});
+    });
+
+    test('sends a registered projection to the worker with its definition', async () => {
+        const definition = {...planarCrs, definition: 'PROJCS["test"]'};
+        addProjection(definition);
+        const {source, sent} = await loadSourceInProjection(definition.name);
+        await waitForMetadataEvent(source);
+
+        expect(sent[0].crs).toEqual({name: 'EPSG:test', definition: 'PROJCS["test"]', tileMatrixSet: planarCrs.tileMatrixSet});
+    });
+
+    test('warns and sends no projection when a registered projection has no definition', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        addProjection(planarCrs);
+        const {source, sent} = await loadSourceInProjection(planarCrs.name);
+        await waitForMetadataEvent(source);
+
+        expect(sent[0].crs).toBeUndefined();
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining('the projection "EPSG:test" has no `definition`'));
+    });
+
+    test('asks to reload every tile after a diff, since the lng/lat box of tile 0/0/0 in a polar CRS leaves out the pole', async () => {
+        addProjection(polarCrs);
+        const {source} = await loadSourceInProjection(polarCrs.name);
+        await waitForMetadataEvent(source);
+
+        const content = waitForEvent(source, 'data', (e: MapSourceDataEvent) => e.sourceDataType === 'content');
+        source.updateData({add: [{type: 'Feature', id: 0, properties: {}, geometry: {type: 'Point', coordinates: [0, 89]}}]});
+
+        expect((await content).shouldReloadTileOptions).toBeUndefined();
+    });
+});
+
+describe('GeoJSONSource.unloadTile', () => {
+    test('unloads the tile and tells the worker to remove it', async () => {
+        const spy = vi.fn();
+        const source = new GeoJSONSource('id', {data: {}} as GeoJSONSourceOptions, wrapDispatcher({
+            sendAsync(message: ActorMessage<MessageType>) {
+                spy(message);
+                return Promise.resolve({});
+            }
+        }), undefined);
+        const tile = new Tile(new OverscaledTileID(0, 0, 0, 0, 0), source.tileSize);
+        const unloadVectorDataSpy = vi.spyOn(tile, 'unloadVectorData');
+
+        await source.unloadTile(tile);
+
+        expect(unloadVectorDataSpy).toHaveBeenCalledTimes(1);
+        expect(spy).toHaveBeenCalledWith({type: MessageType.removeTile, data: {uid: tile.uid, type: 'geojson', source: 'id'}});
     });
 });
 
 describe('GeoJSONSource.onRemove', () => {
-    test('broadcasts "removeSource" event', () => {
+    test('broadcasts "removeSource" event and drops the updates waiting to be sent', async () => {
         const spy = vi.fn();
         const source = new GeoJSONSource('id', {data: {}} as GeoJSONSourceOptions, wrapDispatcher({
             sendAsync(message: ActorMessage<MessageType>) {
-                expect(message.type).toBe(MessageType.removeSource);
-                expect(message.data).toEqual({type: 'geojson', source: 'id'});
-                spy();
+                spy(message);
                 return Promise.resolve({});
             }
         }), undefined);
+        const loading = source.load();
+        source.setData(hawkHill);
         source.onRemove();
-        expect(spy).toHaveBeenCalled();
+        await loading;
+        await sleep(0);
+        expect(spy).toHaveBeenCalledTimes(2);
+        expect(spy).toHaveBeenCalledWith({type: MessageType.removeSource, data: {type: 'geojson', source: 'id'}});
+        expect(spy).not.toHaveBeenCalledWith(expect.objectContaining({data: expect.objectContaining({data: hawkHill})}));
     });
 });
 
 describe('GeoJSONSource.update', () => {
-    const transform = new MercatorTransform();
-    transform.resize(200, 200);
-    const lngLat = LngLat.convert([-122.486052, 37.830348]);
-    const point = transform.locationToScreenPoint(lngLat);
-    transform.setZoom(15);
-    transform.setLocationAtPoint(lngLat, point);
-
-    test('sends initial loadData request to dispatcher', () => {
+    test('sends initial loadData request to dispatcher', async () => {
         const spy = vi.fn();
         const mockDispatcher = wrapDispatcher({
             sendAsync(message: ActorMessage<MessageType>) {
-                expect(message.type).toBe(MessageType.loadData);
-                spy();
+                spy(message);
                 return Promise.resolve({});
             }
         });
 
         new GeoJSONSource('id', {data: {}} as GeoJSONSourceOptions, mockDispatcher, undefined).load();
-        expect(spy).toHaveBeenCalled();
+        await sleep(0);
+        expect(spy).toHaveBeenCalledTimes(1);
+        expect(spy.mock.calls[0][0].type).toBe(MessageType.loadData);
     });
 
-    test('forwards geojson-vt options with worker request', () => {
+    test('forwards geojson-vt options with worker request', async () => {
         const spy = vi.fn();
         const mockDispatcher = wrapDispatcher({
             sendAsync(message: ActorMessage<any>) {
-                expect(message.type).toBe(MessageType.loadData);
-                expect(message.data.geojsonVtOptions).toEqual({
-                    extent: EXTENT,
-                    maxZoom: 10,
-                    tolerance: 4,
-                    buffer: 256,
-                    lineMetrics: false,
-                    generateId: true
-                });
-                spy();
+                spy(message);
                 return Promise.resolve({});
             }
         });
@@ -279,10 +510,30 @@ describe('GeoJSONSource.update', () => {
             buffer: 16,
             generateId: true
         } as GeoJSONSourceOptions, mockDispatcher, undefined).load();
-        expect(spy).toHaveBeenCalled();
+        await sleep(0);
+        expect(spy).toHaveBeenCalledTimes(1);
+        expect(spy.mock.calls[0][0].type).toBe(MessageType.loadData);
+        expect(spy.mock.calls[0][0].data.geojsonVtOptions).toEqual({
+            extent: EXTENT,
+            maxZoom: 10,
+            tolerance: 4,
+            buffer: 256,
+            lineMetrics: false,
+            generateId: true,
+            promoteId: undefined,
+            cluster: false,
+            clusterOptions: {
+                extent: 8192,
+                generateId: true,
+                log: false,
+                maxZoom: 9,
+                minPoints: 2,
+                radius: 800,
+            },
+        });
     });
 
-    test('forwards Supercluster options with worker request', () => {
+    test('forwards Supercluster options with worker request', async () => {
         const spy = vi.fn();
         const mockDispatcher = wrapDispatcher({
             sendAsync(message) {
@@ -300,9 +551,10 @@ describe('GeoJSONSource.update', () => {
             generateId: true
         } as GeoJSONSourceOptions, mockDispatcher, undefined);
         source.load();
-        expect(spy).toHaveBeenCalled();
+        await sleep(0);
+        expect(spy).toHaveBeenCalledTimes(1);
         expect(spy.mock.calls[0][0].type).toBe(MessageType.loadData);
-        expect(spy.mock.calls[0][0].data.superclusterOptions).toEqual({
+        expect(spy.mock.calls[0][0].data.geojsonVtOptions.clusterOptions).toEqual({
             maxZoom: 12,
             minPoints: 3,
             extent: EXTENT,
@@ -338,19 +590,20 @@ describe('GeoJSONSource.update', () => {
         spy.mockClear();
 
         source.setClusterOptions({cluster: true, clusterRadius: 80, clusterMaxZoom: 16});
+        await sleep(0);
 
         expect(spy).toHaveBeenCalledTimes(1);
         expect(spy.mock.calls[0][0].type).toBe(MessageType.loadData);
-        expect(spy.mock.calls[0][0].data.cluster).toBe(true);
-        expect(spy.mock.calls[0][0].data.superclusterOptions.radius).toBe(80 * EXTENT / source.tileSize);
-        expect(spy.mock.calls[0][0].data.superclusterOptions.maxZoom).toBe(16);
+        expect(spy.mock.calls[0][0].data.geojsonVtOptions.cluster).toBe(true);
+        expect(spy.mock.calls[0][0].data.geojsonVtOptions.clusterOptions.radius).toBe(80 * EXTENT / source.tileSize);
+        expect(spy.mock.calls[0][0].data.geojsonVtOptions.clusterOptions.maxZoom).toBe(16);
     });
 
     test('modifying cluster properties with pending data', async () => {
         const spy = vi.fn();
         const mockDispatcher = wrapDispatcher({
             sendAsync(message) {
-                spy(message);
+                spy(structuredClone(message));
                 return Promise.resolve({});
             }
         });
@@ -377,27 +630,29 @@ describe('GeoJSONSource.update', () => {
         // Immediately modify data again, and update cluster options
         const sourceData2 = {id: 'test-2', type: 'FeatureCollection', features: []} as GeoJSON.GeoJSON;
         source.setData(sourceData2);
-        source.setClusterOptions({cluster: true, clusterRadius: 80, clusterMaxZoom: 16});
+        const diff = {add: [{type: 'Feature', id: 1, properties: {}, geometry: {type: 'Point', coordinates: [0, 0]}}]} as GeoJSONSourceDiff;
+        source.updateData(diff);
+        await source.setClusterOptions({cluster: true, clusterRadius: 80, clusterMaxZoom: 16});
 
-        await waitForEvent(source, 'data', (e: MapSourceDataEvent) => e.sourceDataType === 'metadata');
-
-        expect(spy).toHaveBeenCalledTimes(2);
+        expect(spy).toHaveBeenCalledTimes(3);
         expect(spy.mock.calls[0][0].type).toBe(MessageType.loadData);
-        expect(spy.mock.calls[0][0].data.cluster).toBe(false);
-        expect(spy.mock.calls[0][0].data.data).toBe(sourceData1);
+        expect(spy.mock.calls[0][0].data.geojsonVtOptions.cluster).toBe(true);
+        expect(spy.mock.calls[0][0].data.data).toEqual(sourceData1);
         expect(spy.mock.calls[0][0].data.dataDiff).toBeUndefined();
-        expect(spy.mock.calls[1][0].data.cluster).toBe(true);
-        expect(spy.mock.calls[1][0].data.superclusterOptions.radius).toBe(80 * EXTENT / source.tileSize);
-        expect(spy.mock.calls[1][0].data.superclusterOptions.maxZoom).toBe(16);
-        expect(spy.mock.calls[1][0].data.data).toBe(sourceData2);
+        expect(spy.mock.calls[1][0].data.geojsonVtOptions.cluster).toBe(true);
+        expect(spy.mock.calls[1][0].data.geojsonVtOptions.clusterOptions.radius).toBe(80 * EXTENT / source.tileSize);
+        expect(spy.mock.calls[1][0].data.geojsonVtOptions.clusterOptions.maxZoom).toBe(16);
+        expect(spy.mock.calls[1][0].data.data).toEqual(sourceData2);
         expect(spy.mock.calls[1][0].data.dataDiff).toBeUndefined();
+        expect(spy.mock.calls[2][0].data.dataDiff).toEqual(diff);
+        expect(spy.mock.calls[2][0].data.updateCluster).toBeUndefined();
     });
 
     test('modifying cluster properties after sending a diff', async () => {
         const spy = vi.fn();
         const mockDispatcher = wrapDispatcher({
             sendAsync(message) {
-                spy(message);
+                spy(structuredClone(message));
                 return Promise.resolve({});
             }
         });
@@ -434,19 +689,56 @@ describe('GeoJSONSource.update', () => {
 
         const diff = {remove: [1]};
         source.updateData(diff);
+        await sleep(0);
         source.setClusterOptions({cluster: true, clusterRadius: 80, clusterMaxZoom: 16});
 
-        await waitForEvent(source, 'data', (e: MapSourceDataEvent) => e.sourceDataType === 'metadata');
+        await sleep(0);
 
         expect(spy).toHaveBeenCalledTimes(2);
-        expect(spy.mock.calls[0][0].data.cluster).toBe(false);
+        expect(spy.mock.calls[0][0].data.geojsonVtOptions.cluster).toBe(false);
         expect(spy.mock.calls[0][0].data.dataDiff).toEqual(diff);
-        expect(spy.mock.calls[1][0].data.cluster).toEqual(true);
-        expect(spy.mock.calls[1][0].data.data).not.toBeDefined();
-        expect(spy.mock.calls[1][0].data.dataDiff).not.toBeDefined();
+        expect(spy.mock.calls[1][0].data.geojsonVtOptions.cluster).toBe(true);
+        expect(spy.mock.calls[1][0].data.data).toBeUndefined();
+        expect(spy.mock.calls[1][0].data.dataDiff).toBeUndefined();
     });
 
-    test('forwards Supercluster options with worker request, ignore max zoom of source', () => {
+    test('modifying cluster properties and sending diffs alternately with pending data', async () => {
+        const spy = vi.fn();
+        const answers: Array<() => void> = [];
+        const mockDispatcher = wrapDispatcher({
+            sendAsync(message) {
+                spy(structuredClone(message));
+                return new Promise((resolve) => answers.push(() => resolve({})));
+            }
+        });
+        const source = new GeoJSONSource('id', {
+            type: 'geojson',
+            data: {type: 'FeatureCollection', features: []},
+            cluster: true
+        }, mockDispatcher, undefined);
+
+        source.load();
+        await sleep(0);
+        for (let id = 0; id < 3; id++) {
+            source.updateData({add: [{type: 'Feature', id, properties: {}, geometry: {type: 'Point', coordinates: [0, 0]}}]});
+            source.setClusterOptions({cluster: false, clusterRadius: 10 + id});
+        }
+        answers.shift()();
+        await sleep(0);
+        const content = waitForEvent(source, 'data', (e: MapSourceDataEvent) => e.sourceDataType === 'content');
+        answers.shift()();
+
+        expect((await content).shouldReloadTileOptions).toBeUndefined();
+        expect(source.loaded()).toBe(true);
+        expect(spy).toHaveBeenCalledTimes(2);
+        expect(spy.mock.calls[1][0].data.dataDiff.add).toHaveLength(3);
+        expect(spy.mock.calls[1][0].data.updateCluster).toBe(true);
+        expect(spy.mock.calls[1][0].data.geojsonVtOptions.cluster).toBe(false);
+        expect(spy.mock.calls[1][0].data.geojsonVtOptions.clusterOptions.radius).toBe(12 * EXTENT / source.tileSize);
+        expect(((await source.getData()) as GeoJSON.FeatureCollection).features).toHaveLength(3);
+    });
+
+    test('forwards Supercluster options with worker request, ignore max zoom of source', async () => {
         const spy = vi.fn();
         vi.spyOn(console, 'warn').mockImplementation(() => {});
         const mockDispatcher = wrapDispatcher({
@@ -466,9 +758,10 @@ describe('GeoJSONSource.update', () => {
             generateId: true
         } as GeoJSONSourceOptions, mockDispatcher, undefined);
         source.load();
+        await sleep(0);
         expect(spy).toHaveBeenCalled();
         expect(spy.mock.calls[0][0].type).toBe(MessageType.loadData);
-        expect(spy.mock.calls[0][0].data.superclusterOptions).toEqual({
+        expect(spy.mock.calls[0][0].data.geojsonVtOptions.clusterOptions).toEqual({
             maxZoom: 12,
             minPoints: 3,
             extent: EXTENT,
@@ -481,7 +774,7 @@ describe('GeoJSONSource.update', () => {
     test('transforms url before making request', () => {
         const mapStub = {
             _requestManager: {
-                transformRequest: (url) => { return {url}; }
+                transformRequest: (url: string) => ({url})
             }
         } as any;
         const transformSpy = vi.spyOn(mapStub._requestManager, 'transformRequest');
@@ -495,13 +788,37 @@ describe('GeoJSONSource.update', () => {
         const source = new GeoJSONSource('id', {data: 'https://example.com/data.geojson'} as GeoJSONSourceOptions, wrapDispatcher({
             sendAsync() { return Promise.resolve({data: hawkHill}); }
         }), undefined);
-        source.map = {_requestManager: {transformRequest: (url) => ({url})}} as any;
+        source.map = {_requestManager: {transformRequest: (url: string) => ({url})}} as any;
 
         const promise = waitForEvent(source, 'data', (e: MapSourceDataEvent) => e.sourceDataType === 'metadata');
         source.load();
         await promise;
 
         expect(source.serialize()).toStrictEqual({type: 'geojson', data: hawkHill});
+    });
+
+    test('can asynchronously transform request', async () => {
+        const spy = vi.fn();
+        const source = new GeoJSONSource('id', {data: 'https://example.com/data.geojson'} as GeoJSONSourceOptions, wrapDispatcher({
+            sendAsync(message) {
+                spy(message);
+                return Promise.resolve({});
+            }
+        }), undefined);
+        source.map = {
+            _requestManager: {
+                transformRequest: async (url) => ({
+                    url,
+                    headers: {Authorization: 'Bearer token'}
+                })
+            }
+        } as any;
+        await source.load();
+        expect(spy).toHaveBeenCalled();
+        expect(spy.mock.calls[0][0].data.request).toEqual({
+            url: 'https://example.com/data.geojson',
+            headers: {Authorization: 'Bearer token'}
+        });
     });
 
     test('fires event when metadata loads', async () =>  {
@@ -542,21 +859,30 @@ describe('GeoJSONSource.update', () => {
         await expect(promise).resolves.toBeDefined();
     });
 
-    test('fires "error"', async () => {
+    test('fires "error", or "dataabort" once the source is removed', async () => {
         const mockDispatcher = wrapDispatcher({
-            sendAsync(_message) {
-                return Promise.reject('error');
+            sendAsync(message: ActorMessage<MessageType>) {
+                return message.type === MessageType.loadData ? Promise.reject('error') : Promise.resolve({});
             }
         });
 
         const source = new GeoJSONSource('id', {data: {}} as GeoJSONSourceOptions, mockDispatcher, undefined);
+        const errorSpy = vi.fn();
+        source.on('error', errorSpy);
 
         const promise = waitForEvent(source, 'error', () => true);
 
         source.load();
 
         const err = await promise;
-        expect(err.error).toBe('error');
+        expect(err.error).toBeInstanceOf(Error);
+        expect(err.error.message).toBe('error');
+
+        const abort = source.once('dataabort');
+        source.setData({} as GeoJSON.GeoJSON);
+        source.onRemove();
+        await expect(abort).resolves.toBeDefined();
+        expect(errorSpy).toHaveBeenCalledTimes(1);
     });
 
     test('sends loadData request to dispatcher after data update', async () => {
@@ -566,22 +892,15 @@ describe('GeoJSONSource.update', () => {
                 if (message.type === MessageType.loadData) {
                     spy();
                 }
-                return new Promise((resolve) => setTimeout(() => resolve({}), 0));
+                return new Promise((resolve) => setTimeout(() => resolve(message.type === MessageType.loadData ? {} : null), 0));
             }
         });
 
         const source = new GeoJSONSource('id', {data: {}} as GeoJSONSourceOptions, mockDispatcher, undefined);
         source.map = {
-            transform: {} as IReadonlyTransform,
             getPixelRatio() { return 1; },
             getGlobalState: () => ({}),
-            style: {
-                projection: {
-                    get subdivisionGranularity() {
-                        return SubdivisionGranularitySetting.noSubdivision;
-                    }
-                }
-            }
+            style: {projection: new MercatorProjection()}
         } as any;
 
         source.on('data', (e) => {
@@ -601,7 +920,7 @@ describe('GeoJSONSource.update', () => {
 describe('GeoJSONSource.getData', () => {
     const mapStub = {
         _requestManager: {
-            transformRequest: (url) => { return {url}; }
+            transformRequest: (url: string) => ({url})
         }
     } as any;
     test('gets the data when passed as a geojson object', async () => {
@@ -610,15 +929,45 @@ describe('GeoJSONSource.getData', () => {
         await expect(source.getData()).resolves.toStrictEqual(hawkHill);
     });
 
-    test('waits for data to load when source has a URL', async () => {
-        const source = new GeoJSONSource('id', {data: 'https://example.com/data.geojson'} as GeoJSONSourceOptions, wrapDispatcher({
-            sendAsync() { return Promise.resolve({data: hawkHill}); }
+    test('waits for the data of the latest URL to load when source has a URL', async () => {
+        const answers: Array<(result: GeoJSONWorkerSourceLoadDataResult) => void> = [];
+        const source = new GeoJSONSource('id', {data: 'https://example.com/first.geojson'} as GeoJSONSourceOptions, wrapDispatcher({
+            sendAsync() {
+                return new Promise((resolve) => answers.push(resolve));
+            }
         }), undefined);
         source.map = mapStub;
 
         source.load();
+        await sleep(0);
+        source.setData('https://example.com/second.geojson');
+        const data = source.getData();
+        answers.shift()({data: {type: 'FeatureCollection', features: []}});
+        await sleep(0);
+        answers.shift()({data: hawkHill});
+
+        await expect(data).resolves.toBe(hawkHill);
+    });
+
+    test('returns added features from getData when updateData is called immediately after initialization', async () => {
+        const source = new GeoJSONSource('id', {data: {type: 'FeatureCollection', features: []}} as GeoJSONSourceOptions, mockDispatcher, undefined);
+        source.load();
+
+        const diff: GeoJSONSourceDiff = {
+            add: [
+                {type: 'Feature', id: 0, properties: {}, geometry: {type: 'Point', coordinates: [0, 0]}},
+                {type: 'Feature', id: 1, properties: {}, geometry: {type: 'Point', coordinates: [1, 1]}},
+            ]
+        };
+        await source.updateData(diff);
         const data = await source.getData();
-        expect(data).toStrictEqual(hawkHill);
+        expect(data).toStrictEqual({
+            type: 'FeatureCollection',
+            features: [
+                {type: 'Feature', id: 0, properties: {}, geometry: {type: 'Point', coordinates: [0, 0]}},
+                {type: 'Feature', id: 1, properties: {}, geometry: {type: 'Point', coordinates: [1, 1]}},
+            ]
+        });
     });
 
     test('waits for data to load when source is updateable after update data', async () => {
@@ -636,7 +985,7 @@ describe('GeoJSONSource.getData', () => {
         const diff: GeoJSONSourceDiff = {
             update: [{id: 0, newGeometry: {type: 'Point', coordinates: [0, 1]}}]
         };
-        await source.updateData(diff, true);
+        await source.updateData(diff);
         const data = await source.getData();
         expect(data).toStrictEqual({
             type: 'FeatureCollection',
@@ -678,8 +1027,8 @@ describe('GeoJSONSource.updateData', () => {
             add: [{id: '5', type: 'Feature', properties: {}, geometry: {type: 'LineString', coordinates: []}}],
             update: [{id: '6', addOrUpdateProperties: [], newGeometry: {type: 'LineString', coordinates: []}}]
         } satisfies GeoJSONSourceDiff;
-        await source.updateData(update1, true);
-        await source.updateData(update2, true);
+        await source.updateData(update1);
+        await source.updateData(update2);
 
         expect(spy).toHaveBeenCalledTimes(2);
         expect(spy.mock.calls[0][0].data.dataDiff).toEqual(update1);
@@ -727,6 +1076,26 @@ describe('GeoJSONSource.updateData', () => {
             remove: ['1', '4'],
             add: [{id: '2', type: 'Feature', properties: {}, geometry: {type: 'LineString', coordinates: []}}, {id: '5', type: 'Feature', properties: {}, geometry: {type: 'LineString', coordinates: []}}],
             update: [{id: '3', addOrUpdateProperties: [], newGeometry: {type: 'Point', coordinates: []}}, {id: '6', addOrUpdateProperties: [], newGeometry: {type: 'LineString', coordinates: []}}]
+        });
+    });
+
+    test('merges diffs of a promoteId source by the promoted id when data is loading', async () => {
+        const source = createSource({promoteId: 'id'});
+        const spy = vi.spyOn(await source.actorPromise, 'sendAsync');
+
+        source.setData({type: 'FeatureCollection', features: []});
+        source.updateData({add: [
+            {type: 'Feature', properties: {id: 'a'}, geometry: {type: 'LineString', coordinates: []}},
+            {type: 'Feature', properties: {id: 'b'}, geometry: {type: 'LineString', coordinates: []}}
+        ]});
+        source.updateData({remove: ['b']});
+        await waitForMetadataEvent(source);
+        await waitForMetadataEvent(source);
+
+        expect((spy.mock.calls[1][0].data as LoadGeoJSONParameters).dataDiff).toEqual({
+            remove: ['b'],
+            add: [{type: 'Feature', properties: {id: 'a'}, geometry: {type: 'LineString', coordinates: []}}],
+            update: []
         });
     });
 
@@ -825,12 +1194,25 @@ describe('GeoJSONSource.updateData', () => {
         const error = await errorPromise;
         expect(error.error.message).toBe('GeoJSONSource "id": GeoJSON data is not compatible with updateData');
     });
+
+    test('asks to reload every tile after a diff to a URL source it has no copy of', async () => {
+        const source = new GeoJSONSource('id', {data: 'http://localhost/data.geojson'} as GeoJSONSourceOptions, wrapDispatcher({
+            sendAsync() { return Promise.resolve({}); }
+        }), undefined);
+        source.map = {_requestManager: {transformRequest: (url: string) => ({url})}} as any;
+        await source.load();
+
+        const promise = waitForEvent(source, 'data', (e: MapSourceDataEvent) => e.sourceDataType === 'content');
+        source.updateData({add: [{type: 'Feature', id: 1, properties: {}, geometry: {type: 'Point', coordinates: [1, 1]}}]});
+
+        expect((await promise).shouldReloadTileOptions).toBeUndefined();
+    });
 });
 
 describe('GeoJSONSource.getBounds', () => {
     const mapStub = {
         _requestManager: {
-            transformRequest: (url) => { return {url}; }
+            transformRequest: (url: string) => ({url})
         }
     } as any;
 
@@ -874,7 +1256,7 @@ describe('GeoJSONSource.getBounds', () => {
 describe('GeoJSONSource.serialize', () => {
     const mapStub = {
         _requestManager: {
-            transformRequest: (url) => { return {url}; }
+            transformRequest: (url: string) => ({url})
         }
     } as any;
     test('serialize source with inline data', () => {
@@ -961,7 +1343,7 @@ describe('GeoJSONSource.applyDiff', () => {
         const diff: GeoJSONSourceDiff = {
             update: [{id: 0, newGeometry: {type: 'Point', coordinates: [0, 1]}}]
         };
-        await source.updateData(diff, true);
+        await source.updateData(diff);
 
         expect(source.serialize().data).toEqual({
             type: 'FeatureCollection',
@@ -978,6 +1360,7 @@ describe('GeoJSONSource.shoudReloadTile', () => {
 
     beforeEach(() => {
         source = new GeoJSONSource('id', {data: {}} as GeoJSONSourceOptions, mockDispatcher, undefined);
+        source.map = {style: {projection: new MercatorProjection()}} as any as Map;
         tile = new Tile(new OverscaledTileID(0, 0, 0, 0, 0), source.tileSize);
         tile.state = 'loaded';
     });
@@ -1006,7 +1389,7 @@ describe('GeoJSONSource.shoudReloadTile', () => {
                 shouldReloadTileOptions = e.shouldReloadTileOptions;
             }
         });
-        await source.updateData(diff, true);
+        await source.updateData(diff);
 
         expect(shouldReloadTileOptions).toBeUndefined();
     });
@@ -1025,8 +1408,8 @@ describe('GeoJSONSource.shoudReloadTile', () => {
                 shouldReloadTileOptions = e.shouldReloadTileOptions;
             }
         });
-        await source.setData({type: 'FeatureCollection', features: [{type: 'Feature', id: 0, properties: {}, geometry: {type: 'Point', coordinates: [0, 0]}}]}, true);
-        await source.updateData(diff, true);
+        await source.setData({type: 'FeatureCollection', features: [{type: 'Feature', id: 0, properties: {}, geometry: {type: 'Point', coordinates: [0, 0]}}]});
+        await source.updateData(diff);
         const result = source.shouldReloadTile(tile, shouldReloadTileOptions);
 
         expect(result).toBeTruthy();
@@ -1040,7 +1423,7 @@ describe('GeoJSONSource.shoudReloadTile', () => {
                 shouldReloadTileOptions = e.shouldReloadTileOptions;
             }
         });
-        await source.updateData(diff, true);
+        await source.updateData(diff);
         const result = source.shouldReloadTile(tile, shouldReloadTileOptions);
 
         expect(result).toBe(false);
@@ -1064,7 +1447,7 @@ describe('GeoJSONSource.shoudReloadTile', () => {
                 shouldReloadTileOptions = e.shouldReloadTileOptions;
             }
         });
-        await source.updateData(diff, true);
+        await source.updateData(diff);
         const result = source.shouldReloadTile(tile, shouldReloadTileOptions);
 
         expect(result).toBe(false);
@@ -1079,10 +1462,47 @@ describe('GeoJSONSource.shoudReloadTile', () => {
                 shouldReloadTileOptions = e.shouldReloadTileOptions;
             }
         });
-        await source.updateData(diff, true);
+        await source.updateData(diff);
         const result = source.shouldReloadTile(tile, shouldReloadTileOptions);
 
         expect(result).toBe(false);
+    });
+
+    test('returns false when the diff adds a feature without coordinates', async () => {
+        const diff: GeoJSONSourceDiff = {
+            add: [{id: 1, type: 'Feature', properties: {}, geometry: {type: 'LineString', coordinates: []}}]
+        };
+
+        let shouldReloadTileOptions: GeoJSONSourceShouldReloadTileOptions = undefined;
+        source.on('data', (e) => {
+            if (e.shouldReloadTileOptions) {
+                shouldReloadTileOptions = e.shouldReloadTileOptions;
+            }
+        });
+        await source.updateData(diff);
+        const result = source.shouldReloadTile(tile, shouldReloadTileOptions);
+
+        expect(result).toBe(false);
+    });
+
+    test('returns true for a tile at the northern edge of the world when the updated feature is past the mercator latitude limit', async () => {
+        const tile = new Tile(new OverscaledTileID(2, 0, 2, 2, 0), source.tileSize);
+        tile.state = 'loaded';
+        const diff: GeoJSONSourceDiff = {
+            update: [{id: 0, addOrUpdateProperties: [{key: 'visited', value: true}]}]
+        };
+
+        let shouldReloadTileOptions: GeoJSONSourceShouldReloadTileOptions = undefined;
+        source.on('data', (e) => {
+            if (e.shouldReloadTileOptions) {
+                shouldReloadTileOptions = e.shouldReloadTileOptions;
+            }
+        });
+        await source.setData({type: 'FeatureCollection', features: [{type: 'Feature', id: 0, properties: {}, geometry: {type: 'Point', coordinates: [10, 89]}}]});
+        await source.updateData(diff);
+        const result = source.shouldReloadTile(tile, shouldReloadTileOptions);
+
+        expect(result).toBe(true);
     });
 
     test('handles string feature ids and returns no bounds since feature does not exist', async () => {
@@ -1094,14 +1514,15 @@ describe('GeoJSONSource.shoudReloadTile', () => {
                 shouldReloadTileOptions = e.shouldReloadTileOptions;
             }
         });
-        await source.updateData(diff, true);
+        await source.updateData(diff);
 
         expect(shouldReloadTileOptions.affectedBounds).toHaveLength(0);
     });
 
     test('handles cluster', async () => {
         const diff: GeoJSONSourceDiff = {remove: [1]};
-        source = new GeoJSONSource('id', {data: {}, cluster: true} as GeoJSONSourceOptions, mockDispatcher, undefined);
+        source = new GeoJSONSource('id', {data: {}, cluster: false} as GeoJSONSourceOptions, mockDispatcher, undefined);
+        await source.setClusterOptions({cluster: true});
 
         let shouldReloadTileOptions: GeoJSONSourceShouldReloadTileOptions = undefined;
         source.on('data', (e) => {
@@ -1109,14 +1530,14 @@ describe('GeoJSONSource.shoudReloadTile', () => {
                 shouldReloadTileOptions = e.shouldReloadTileOptions;
             }
         });
-        await source.updateData(diff, true);
+        await source.updateData(diff);
 
         expect(shouldReloadTileOptions).toBeUndefined();
     });
 });
 
 describe('GeoJSONSource.getClusterExpansionZoom', () => {
-    test('should send data to wroker and get response', async () => {
+    test('should send data to worker and get response', async () => {
         const spy = vi.fn();
         const mockDispatcher = wrapDispatcher({
             sendAsync: spy.mockResolvedValue({})
@@ -1132,7 +1553,7 @@ describe('GeoJSONSource.getClusterExpansionZoom', () => {
 });
 
 describe('GeoJSONSource.getClusterChildren', () => {
-    test('should send data to wroker and get response', async () => {
+    test('should send data to worker and get response', async () => {
         const spy = vi.fn();
         const mockDispatcher = wrapDispatcher({
             sendAsync: spy.mockResolvedValue({})
@@ -1148,7 +1569,7 @@ describe('GeoJSONSource.getClusterChildren', () => {
 });
 
 describe('GeoJSONSource.getClusterLeaves', () => {
-    test('should send data to wroker and get response', async () => {
+    test('should send data to worker and get response', async () => {
         const spy = vi.fn();
         const mockDispatcher = wrapDispatcher({
             sendAsync: spy.mockResolvedValue({})
@@ -1160,5 +1581,33 @@ describe('GeoJSONSource.getClusterLeaves', () => {
         expect(spy.mock.calls[0][0].type).toBe(MessageType.getClusterLeaves);
         expect((spy.mock.calls[0][0].data as ClusterIDAndSource).clusterId).toBe(1);
         vi.resetAllMocks();
+    });
+});
+
+describe('GeoJSONSource.getClusterOptions', () => {
+    test('returns the cluster options configured on the source', () => {
+        const source = new GeoJSONSource('id', {
+            type: 'geojson',
+            data: {} as GeoJSON.GeoJSON,
+            cluster: true,
+            clusterMaxZoom: 12,
+            clusterRadius: 80
+        }, mockDispatcher, undefined);
+
+        expect(source.getClusterOptions()).toEqual({cluster: true, clusterMaxZoom: 12, clusterRadius: 80});
+    });
+
+    test('reflects options updated via setClusterOptions', async () => {
+        const source = new GeoJSONSource('id', {
+            type: 'geojson',
+            data: {} as GeoJSON.GeoJSON,
+            cluster: false
+        }, mockDispatcher, undefined);
+
+        await source.setClusterOptions({cluster: true, clusterMaxZoom: 9, clusterRadius: 40});
+        expect(source.getClusterOptions()).toEqual({cluster: true, clusterMaxZoom: 9, clusterRadius: 40});
+
+        await source.setClusterOptions({cluster: false});
+        expect(source.getClusterOptions()).toEqual({cluster: false, clusterMaxZoom: 9, clusterRadius: 40});
     });
 });

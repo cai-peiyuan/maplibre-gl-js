@@ -1,34 +1,33 @@
-import {getJSON} from '../util/ajax';
-import {RequestPerformance} from '../util/performance';
-import {GeoJSONWrapper} from '@maplibre/vt-pbf';
-import {EXTENT} from '../data/extent';
-import {GeoJSONVT, type GeoJSONVTOptions, type SuperclusterOptions, type ClusterProperties} from '@maplibre/geojson-vt';
+import {getJSON} from '../util/ajax.ts';
+import {RequestPerformance} from '../util/request_performance.ts';
+import {fromVectorTileJs, GeoJSONWrapper} from '@maplibre/vt-pbf';
+import {EXTENT} from '../data/extent.ts';
+import {GeoJSONVT, type GeoJSONVTOptions} from '@maplibre/geojson-vt';
 import {createExpression, type FilterSpecification} from '@maplibre/maplibre-gl-style-spec';
-import {isAbortError} from '../util/abort_error';
-import {toVirtualVectorTile} from './vector_tile_overzoomed';
-import {WorkerTile} from './worker_tile';
-import {WorkerTileState, type ParsingState} from './worker_tile_state';
-import {extend} from '../util/util';
+import {isAbortError} from '../util/abort_error.ts';
+import {WorkerTile} from './worker_tile.ts';
+import {WorkerTileState} from './worker_tile_state.ts';
+import {JSON_PREFIX} from '../util/util.ts';
+import {createWorkerCRSHelper} from './projection_handler_worker.ts';
+import {reprojectGeoJSONFromWorld, reprojectGeoJSONSourceDiffToWorld, reprojectGeoJSONToWorld} from '../util/geojson_reproject.ts';
 
-import type {GeoJSONSourceDiff} from './geojson_source_diff';
-import type {WorkerSource, WorkerTileParameters, TileParameters, WorkerTileResult} from './worker_source';
-import type {LoadVectorTileResult} from './vector_tile_worker_source';
-import type {RequestParameters} from '../util/ajax';
-import type {ClusterIDAndSource, GeoJSONWorkerSourceLoadDataResult, RemoveSourceParams} from '../util/actor_messages';
-import type {IActor} from '../util/actor';
-import type {StyleLayerIndex} from '../style/style_layer_index';
+import type {GeoJSONSourceDiff} from './geojson_source_diff.ts';
+import type {WorkerSource, WorkerTileParameters, TileParameters, WorkerTileResult} from './worker_source.ts';
+import type {LoadVectorTileResult} from './vector_tile_worker_source.ts';
+import type {RequestParameters} from '../util/ajax.ts';
+import type {ClusterIDAndSource, GeoJSONWorkerSourceLoadDataResult, RemoveSourceParams} from '../util/actor_messages.ts';
+import type {IActor} from '../util/actor.ts';
+import type {StyleLayerIndex} from '../style/style_layer_index.ts';
+import type {CRS, CRSWorldCoordinateHelper} from '../geo/projection/crs.ts';
 
 /**
  * The geojson worker options that can be passed to the worker
  */
 export type GeoJSONWorkerOptions = {
     source?: string;
-    cluster?: boolean;
     geojsonVtOptions?: GeoJSONVTOptions;
-    superclusterOptions?: SuperclusterOptions;
-    clusterProperties?: ClusterProperties;
+    clusterProperties?: Record<string, [unknown, unknown]>;
     filter?: FilterSpecification;
-    promoteId?: string;
     collectResourceTiming?: boolean;
 };
 
@@ -37,6 +36,8 @@ export type GeoJSONWorkerOptions = {
  */
 export type LoadGeoJSONParameters = GeoJSONWorkerOptions & {
     type: 'geojson';
+    /** The geojson source ID. */
+    source: string;
     /**
      * Request parameters including a URL to fetch GeoJSON data.
      */
@@ -50,9 +51,14 @@ export type LoadGeoJSONParameters = GeoJSONWorkerOptions & {
      */
     dataDiff?: GeoJSONSourceDiff;
     /**
-     * Update the supercluster using the latest worker cluster options.
+     * Update the supercluster using the latest worker cluster options, after applying {@link dataDiff} if there is one.
      */
     updateCluster?: boolean;
+    /**
+     * The map's registered projection, if it has one: the data is moved into that projection's world square before it
+     * is tiled, the way tiles of the projection's own grid sit in it.
+     */
+    crs?: Pick<CRS, 'name' | 'definition' | 'tileMatrixSet'>;
 };
 
 /**
@@ -66,14 +72,19 @@ export type LoadGeoJSONParameters = GeoJSONWorkerOptions & {
 export class GeoJSONWorkerSource implements WorkerSource {
     actor: IActor;
     layerIndex: StyleLayerIndex;
-    availableImages: Array<string>;
+    availableImages: string[];
     tileState: WorkerTileState;
 
     _pendingRequest: AbortController;
     _geoJSONIndex: GeoJSONVT;
     _createGeoJSONIndex: typeof createGeoJSONIndex;
+    /**
+     * The world coordinate helper of the registered projection the index holds its data in, see
+     * {@link LoadGeoJSONParameters.crs}: `undefined` without one, or without a projection handler to build it with.
+     */
+    _crsHelper: CRSWorldCoordinateHelper | undefined;
 
-    constructor(actor: IActor, layerIndex: StyleLayerIndex, availableImages: Array<string>, createGeoJSONIndexFunc: typeof createGeoJSONIndex = createGeoJSONIndex) {
+    constructor(actor: IActor, layerIndex: StyleLayerIndex, availableImages: string[], createGeoJSONIndexFunc: typeof createGeoJSONIndex = createGeoJSONIndex) {
         this.actor = actor;
         this.layerIndex = layerIndex;
         this.availableImages = availableImages;
@@ -92,7 +103,11 @@ export class GeoJSONWorkerSource implements WorkerSource {
         if (!geoJSONTile) return null;
 
         const geojsonWrapper = new GeoJSONWrapper(geoJSONTile.features, {version: 2, extent: EXTENT});
-        return toVirtualVectorTile(geojsonWrapper);
+        return {
+            vectorTile: geojsonWrapper,
+            rawData: fromVectorTileJs(geojsonWrapper, JSON_PREFIX).buffer as ArrayBuffer
+        };
+
     }
 
     /**
@@ -111,48 +126,29 @@ export class GeoJSONWorkerSource implements WorkerSource {
 
             workerTile.vectorTile = vectorTile;
             this.tileState.markLoaded(uid, workerTile);
+            const parsingState = {rawData};
+            this.tileState.setParsing(uid, parsingState);
 
-            const parseState = {rawData};
-            this.tileState.setParsing(uid, parseState);  // Keep data so reloadTile can access if parse is canceled.
-            try {
-                return await this._parseWorkerTile(workerTile, params, parseState);
-            } finally {
-                this.tileState.clearParsing(uid);
-            }
+            return await this._parseWorkerTile(workerTile, params);
         } catch (err) {
-            workerTile.status = 'done';
             this.tileState.markLoaded(uid, workerTile);
             throw err;
         }
     }
 
-    private async _reloadLoadedTile(params: WorkerTileParameters): Promise<WorkerTileResult> {
-        const uid = params.uid;
+    async _parseWorkerTile(workerTile: WorkerTile, params: WorkerTileParameters): Promise<WorkerTileResult> {
+        const parseState = this.tileState.getParsing(workerTile.uid);
 
-        const workerTile = this.tileState.getLoaded(uid);
-        if (!workerTile) throw new Error('Should not be trying to reload a tile that was never loaded or has been removed');
-
-        workerTile.showCollisionBoxes = params.showCollisionBoxes;
-
-        if (workerTile.status === 'parsing') {
-            // If we are cancelling the original parse, make sure to pass the rawData from the original parse.
-            const parseState = this.tileState.consumeParsing(uid);
-            return await this._parseWorkerTile(workerTile, params, parseState);
-        }
-
-        // If there was no vector tile data on the initial load, don't try and reparse the tile.
-        if (workerTile.status === 'done' && workerTile.vectorTile) {
-            return await this._parseWorkerTile(workerTile, params);
-        }
-    }
-
-    async _parseWorkerTile(workerTile: WorkerTile, params: WorkerTileParameters, parseState?: ParsingState): Promise<WorkerTileResult> {
         let result = await workerTile.parse(workerTile.vectorTile, this.layerIndex, this.availableImages, this.actor, params.subdivisionGranularity);
 
+        // We need to pass rawTileData back to the main thread so that it can be stored in the Tile and FeatureIndex.
+        // After the main thread has successfully received and stored rawTileData,
+        // we no longer need to store it in the worker or transfer additional copies of it.
         if (parseState) {
             const {rawData} = parseState;
-            // Transferring a copy of rawTileData because the worker needs to retain its copy.
-            result = extend({rawTileData: rawData.slice(0), encoding: 'mvt'}, result);
+            // Return a copy of rawData to the main thread to avoid clearing the worker's buffer
+            result = {rawTileData: rawData.slice(0), encoding: 'mvt', ...result};
+            this.tileState.removeParsing(workerTile.uid);
         }
 
         return result;
@@ -235,14 +231,21 @@ export class GeoJSONWorkerSource implements WorkerSource {
      * @param params - the parameters
      * @returns A promise that resolves when the tile is reloaded
      */
-    reloadTile(params: WorkerTileParameters): Promise<WorkerTileResult> {
-        const tile = this.tileState.getLoaded(params.uid);
-
-        if (tile) {
-            return this._reloadLoadedTile(params);
+    async reloadTile(params: WorkerTileParameters): Promise<WorkerTileResult> {
+        const uid = params.uid;
+        const workerTile = this.tileState.getLoaded(uid);
+        if (!workerTile) {
+            return await this.loadTile(params);
         }
 
-        return this.loadTile(params);
+        // If there was no vector tile data on the initial load, don't try to reparse the tile.
+        if (!workerTile.vectorTile) {
+            return;
+        }
+
+        workerTile.showCollisionBoxes = params.showCollisionBoxes;
+        workerTile.tileID = workerTile.tileID.unwrapTo(params.tileID.wrap);
+        return await this._parseWorkerTile(workerTile, params);
     }
 
     /**
@@ -258,20 +261,23 @@ export class GeoJSONWorkerSource implements WorkerSource {
             params.data = (await getJSON<GeoJSON.GeoJSON>(params.request, abortController)).data;
         }
 
+        this._crsHelper = params.crs ? createWorkerCRSHelper(params.crs) : undefined;
+
         if (params.data) {
-            params.data = this._filterGeoJSON(params.data, params.filter);
-            this._geoJSONIndex = this._createGeoJSONIndex(params.data, params);
+            params.data = this._filterGeoJSON(params.data, params.filter, params.source);
+            const indexData = this._crsHelper ? reprojectGeoJSONToWorld(params.data, this._crsHelper) : params.data;
+            this._geoJSONIndex = this._createGeoJSONIndex(indexData, params, this._crsHelper !== undefined);
             return;
         }
 
         if (params.dataDiff) {
-            this._geoJSONIndex ??= this._createGeoJSONIndex({type: 'FeatureCollection', features: []}, params);
-            this._geoJSONIndex.updateData(params.dataDiff, this._getFilterPredicate(params.filter));
-            return;
+            this._geoJSONIndex ??= this._createGeoJSONIndex({type: 'FeatureCollection', features: []}, params, this._crsHelper !== undefined);
+            const indexDiff = this._crsHelper ? reprojectGeoJSONSourceDiffToWorld(params.dataDiff, this._crsHelper) : params.dataDiff;
+            this._geoJSONIndex.updateData(indexDiff, this._getFilterPredicate(params.filter, params.source));
         }
 
         if (params.updateCluster) {
-            this._geoJSONIndex.updateClusterOptions(params.cluster, getSuperclusterOptions(params));
+            this._geoJSONIndex.updateClusterOptions(params.geojsonVtOptions.cluster, getSuperclusterOptions(params));
         }
 
         if (this._geoJSONIndex == null) {
@@ -282,10 +288,10 @@ export class GeoJSONWorkerSource implements WorkerSource {
     /**
      * Applies a filter to a GeoJSON object.
      */
-    _filterGeoJSON(data: GeoJSON.GeoJSON, filter: FilterSpecification): GeoJSON.GeoJSON {
+    _filterGeoJSON(data: GeoJSON.GeoJSON, filter: FilterSpecification, source: string): GeoJSON.GeoJSON {
         if (data.type !== 'FeatureCollection') return data;
-        
-        const predicate = this._getFilterPredicate(filter);
+
+        const predicate = this._getFilterPredicate(filter, source);
         if (!predicate) return data;
 
         return {type: 'FeatureCollection', features: data.features.filter(feature => predicate(feature))};
@@ -294,16 +300,15 @@ export class GeoJSONWorkerSource implements WorkerSource {
     /**
      * Gets a predicate function that can be used to filter GeoJSON features.
      */
-    _getFilterPredicate(filter: FilterSpecification): (feature: GeoJSON.Feature) => boolean {
+    _getFilterPredicate(filter: FilterSpecification, source: string): (feature: GeoJSON.Feature) => boolean {
         if (typeof filter !== 'boolean' && !filter?.length) return undefined;
 
-        const compiled = createExpression(filter, {type: 'boolean', 'property-type': 'data-driven', overridable: false, transition: false} as any);
+        const compiled = createExpression(filter, `sources.${source}.filter`, {type: 'boolean', 'property-type': 'data-driven', overridable: false, transition: false} as any);
         if (compiled.result === 'error') {
             throw new Error(compiled.value.map(err => `${err.key}: ${err.message}`).join(', '));
         }
-        
-        const predicate = (feature: GeoJSON.Feature) => compiled.value.evaluate({zoom: 0}, feature as any);
-        return predicate;
+
+        return (feature: GeoJSON.Feature) => compiled.value.evaluate({zoom: 0}, feature as any);
     }
 
     async removeSource(_params: RemoveSourceParams): Promise<void> {
@@ -314,31 +319,44 @@ export class GeoJSONWorkerSource implements WorkerSource {
         return this._geoJSONIndex.getClusterExpansionZoom(params.clusterId);
     }
 
-    getClusterChildren(params: ClusterIDAndSource): Array<GeoJSON.Feature> {
-        return this._geoJSONIndex.getClusterChildren(params.clusterId);
+    getClusterChildren(params: ClusterIDAndSource): GeoJSON.Feature[] {
+        return this._toLngLat(this._geoJSONIndex.getClusterChildren(params.clusterId));
     }
 
     getClusterLeaves(params: {
         clusterId: number;
         limit: number;
         offset: number;
-    }): Array<GeoJSON.Feature> {
-        return this._geoJSONIndex.getClusterLeaves(params.clusterId, params.limit, params.offset);
+    }): GeoJSON.Feature[] {
+        return this._toLngLat(this._geoJSONIndex.getClusterLeaves(params.clusterId, params.limit, params.offset));
+    }
+
+    /**
+     * Moves features the index returns back from the registered projection's world square to lng/lat.
+     */
+    _toLngLat(features: GeoJSON.Feature[]): GeoJSON.Feature[] {
+        return this._crsHelper ? features.map(feature => reprojectGeoJSONFromWorld(feature, this._crsHelper)) : features;
     }
 }
 
-export function createGeoJSONIndex(data: GeoJSON.GeoJSON, params: LoadGeoJSONParameters): GeoJSONVT {
-    const options = extend(params.geojsonVtOptions || {}, {
+/**
+ * Builds the geojson-vt index of a GeoJSON source's data.
+ * @param worldCoordinates - whether the data is in the registered projection's world coordinates instead of lng/lat
+ */
+export function createGeoJSONIndex(data: GeoJSON.GeoJSON, params: LoadGeoJSONParameters, worldCoordinates: boolean): GeoJSONVT {
+    const options: GeoJSONVTOptions = {
+        ...params.geojsonVtOptions,
         updateable: true,
-        cluster: params.cluster,
-        clusterOptions: getSuperclusterOptions(params)
-    });
+        clusterOptions: getSuperclusterOptions(params),
+        coordinates: worldCoordinates ? 'unitSquare' : 'lngLat',
+        wrap: !worldCoordinates,
+    };
 
     return new GeoJSONVT(data, options);
 }
 
-function getSuperclusterOptions({superclusterOptions, clusterProperties}: LoadGeoJSONParameters) {
-    if (!clusterProperties || !superclusterOptions) return superclusterOptions;
+function getSuperclusterOptions({geojsonVtOptions, clusterProperties, source}: LoadGeoJSONParameters) {
+    if (!clusterProperties || !geojsonVtOptions.clusterOptions) return geojsonVtOptions.clusterOptions;
 
     const mapExpressions = {};
     const reduceExpressions = {};
@@ -347,17 +365,17 @@ function getSuperclusterOptions({superclusterOptions, clusterProperties}: LoadGe
     const propertyNames = Object.keys(clusterProperties);
 
     for (const key of propertyNames) {
-        const [operator, mapExpression] = clusterProperties[key] as [unknown, unknown];
+        const [operator, mapExpression] = clusterProperties[key];
 
-        const mapExpressionParsed = createExpression(mapExpression);
+        const mapExpressionParsed = createExpression(mapExpression, `sources.${source}.clusterProperties.${key}[1]`);
         const reduceExpressionParsed = createExpression(
-            typeof operator === 'string' ? [operator, ['accumulated'], ['get', key]] : operator);
+            typeof operator === 'string' ? [operator, ['accumulated'], ['get', key]] : operator, `sources.${source}.clusterProperties.${key}[0]`);
 
         mapExpressions[key] = mapExpressionParsed.value;
         reduceExpressions[key] = reduceExpressionParsed.value;
     }
 
-    superclusterOptions.map = (pointProperties) => {
+    geojsonVtOptions.clusterOptions.map = (pointProperties) => {
         feature.properties = pointProperties;
         const properties = {};
         for (const key of propertyNames) {
@@ -365,12 +383,12 @@ function getSuperclusterOptions({superclusterOptions, clusterProperties}: LoadGe
         }
         return properties;
     };
-    superclusterOptions.reduce = (accumulated, clusterProperties) => {
+    geojsonVtOptions.clusterOptions.reduce = (accumulated, clusterProperties) => {
         feature.properties = clusterProperties;
         for (const key of propertyNames) {
             globals.accumulated = accumulated[key];
             accumulated[key] = reduceExpressions[key].evaluate(globals, feature);
         }
     };
-    return superclusterOptions;
+    return geojsonVtOptions.clusterOptions;
 }

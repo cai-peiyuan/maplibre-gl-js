@@ -1,6 +1,6 @@
 import {describe, beforeEach, test, expect} from 'vitest';
-import {createMap, beforeMapTest} from '../../util/test/util';
-import {ScaleControl} from './scale_control';
+import {createMap, beforeMapTest} from '../../util/test/util.ts';
+import {ScaleControl} from './scale_control.ts';
 
 beforeEach(() => {
     beforeMapTest();
@@ -47,7 +47,7 @@ describe('ScaleControl', () => {
         map.addControl(scale);
         map.setZoom(12.5);
 
-        const el = map.getContainer().querySelector(selector) as HTMLElement;
+        const el = map.getContainer().querySelector<HTMLElement>(selector);
         expect(parseFloat(el.style.width) <= maxWidth).toBeTruthy();
     });
 
@@ -130,6 +130,16 @@ describe('ScaleControl', () => {
         expect(newContents).not.toBe(initialContents);
     });
 
+    test('shows the scale of the style\'s projection once it applies, before the map moves', async () => {
+        const map = createMap({style: {version: 8, sources: {}, layers: [], projection: {type: 'identity'}}, center: [10, 60], zoom: 3});
+        map.addControl(new ScaleControl());
+        await map.once('style.load');
+        map.addControl(new ScaleControl());
+
+        const [addedBeforeTheProjection, addedAfterIt] = map.getContainer().querySelectorAll('.maplibregl-ctrl-scale');
+        expect(addedBeforeTheProjection.innerHTML).toBe(addedAfterIt.innerHTML);
+    });
+
     test('setUnit switches between different unit systems', () => {
         const map = createMap();
         const scale = new ScaleControl({unit: 'metric'});
@@ -174,7 +184,7 @@ describe('ScaleControl', () => {
         const selector = '.maplibregl-ctrl-bottom-left .maplibregl-ctrl-scale';
         map.addControl(scale);
 
-        const el = map.getContainer().querySelector(selector) as HTMLElement;
+        const el = map.getContainer().querySelector<HTMLElement>(selector);
         const width = parseFloat(el.style.width);
         expect(width).toBeLessThanOrEqual(customMaxWidth);
         expect(width).toBeGreaterThan(0);
@@ -187,10 +197,10 @@ describe('ScaleControl', () => {
         map.addControl(scale);
 
         map.setZoom(10);
-        const width1 = parseFloat((map.getContainer().querySelector(selector) as HTMLElement).style.width);
+        const width1 = parseFloat(map.getContainer().querySelector<HTMLElement>(selector).style.width);
 
         map.setZoom(12);
-        const width2 = parseFloat((map.getContainer().querySelector(selector) as HTMLElement).style.width);
+        const width2 = parseFloat(map.getContainer().querySelector<HTMLElement>(selector).style.width);
 
         expect(width1).toBeGreaterThan(0);
         expect(width2).toBeGreaterThan(0);

@@ -1,14 +1,15 @@
-import {describe, test, expect, vi} from 'vitest';
-import {type LayerSpecification} from '@maplibre/maplibre-gl-style-spec';
-import {createStyleLayer} from '../create_style_layer';
-import {extend} from '../../util/util';
+import {describe, test, expect} from 'vitest';
+import {createStyleLayer} from '../create_style_layer.ts';
+
+import type {LayerSpecification} from '@maplibre/maplibre-gl-style-spec';
 
 function createLayerSpec(properties?): LayerSpecification {
-    return extend({
+    return {
         type: 'raster',
         id: 'raster',
-        source: 'rasterSource'
-    }, properties);
+        source: 'rasterSource',
+        ...properties,
+    };
 }
 
 describe('RasterStyleLayer correctly handles "resampling" and "raster-resampling" paint properties', () => {
@@ -18,7 +19,7 @@ describe('RasterStyleLayer correctly handles "resampling" and "raster-resampling
         const layer = createStyleLayer(layerSpec, {});
     
         const rasterResampling = layer.getPaintProperty('raster-resampling');
-        expect(rasterResampling).toEqual(undefined);
+        expect(rasterResampling).toBeUndefined();
     });
 
     test('"resampling" is undefined when instantiated with "raster-resampling"', () => {
@@ -26,7 +27,7 @@ describe('RasterStyleLayer correctly handles "resampling" and "raster-resampling
         const layer = createStyleLayer(layerSpec, {});
     
         const resampling = layer.getPaintProperty('resampling');
-        expect(resampling).toEqual(undefined);
+        expect(resampling).toBeUndefined();
     });
 
 });

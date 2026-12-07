@@ -1,21 +1,21 @@
-import {type ReadonlyVec4, vec3} from 'gl-matrix';
-import {clamp, createVec3f64, lerp, MAX_VALID_LATITUDE, mod, remapSaturate, scaleZoom, wrap} from '../../util/util';
-import {LngLat} from '../lng_lat';
-import {EXTENT} from '../../data/extent';
+import {type mat4, quat, type ReadonlyVec4, vec3, vec4} from 'gl-matrix';
+import {clamp, createVec3f64, createVec4f64, lerp, MAX_VALID_LATITUDE, mod, remapSaturate, scaleZoom, wrap} from '../../util/util.ts';
+import {LngLat, earthRadius} from '../lng_lat.ts';
+import {EXTENT} from '../../data/extent.ts';
+
 import type Point from '@mapbox/point-geometry';
 
-export function getGlobeCircumferencePixels(transform: {worldSize: number; center: {lat: number}}): number {
-    const radius = getGlobeRadiusPixels(transform.worldSize, transform.center.lat);
-    const circumference = 2.0 * Math.PI * radius;
-    return circumference;
+export function getGlobeCircumferencePixels(camera: {worldSize: number; center: {lat: number}}): number {
+    const radius = getGlobeRadiusPixels(camera.worldSize, camera.center.lat);
+    return 2.0 * Math.PI * radius;
 }
 
-export function globeDistanceOfLocationsPixels(transform: {worldSize: number; center: {lat: number}}, a: LngLat, b: LngLat): number {
+export function globeDistanceOfLocationsPixels(camera: {worldSize: number; center: {lat: number}}, a: LngLat, b: LngLat): number {
     const vecA = angularCoordinatesToSurfaceVector(a);
     const vecB = angularCoordinatesToSurfaceVector(b);
-    const dot = vec3.dot(vecA, vecB);
+    const dot = clamp(vec3.dot(vecA, vecB), -1, 1);
     const radians = Math.acos(dot);
-    const circumference = getGlobeCircumferencePixels(transform);
+    const circumference = getGlobeCircumferencePixels(camera);
     return radians / (2.0 * Math.PI) * circumference;
 }
 
@@ -80,12 +80,26 @@ export function angularCoordinatesToSurfaceVector(lngLat: LngLat): vec3 {
     return angularCoordinatesRadiansToVector(lngLat.lng * Math.PI / 180, lngLat.lat * Math.PI / 180);
 }
 
-export function getGlobeRadiusPixels(worldSize: number, latitudeDegrees: number) {
+export function getGlobeRadiusPixels(worldSize: number, latitudeDegrees: number): number {
     // We want zoom levels to be consistent between globe and flat views.
     // This means that the pixel size of features at the map center point
     // should be the same for both globe and flat view.
     // For this reason we scale the globe up when map center is nearer to the poles.
-    return worldSize / (2.0 * Math.PI) / Math.cos(latitudeDegrees * Math.PI / 180);
+    return worldSize / (2.0 * Math.PI) / planetScaleAtLatitude(latitudeDegrees);
+}
+
+/** Returns the distance from the center of the globe to a point `elevation` meters above sea level, in globe radii. */
+export function radiusAtElevation(elevation: number): number {
+    return 1 + elevation / earthRadius;
+}
+
+/**
+ * Returns the globe center in view space, in pixels: the camera is at the origin and looks down the negative Z axis.
+ */
+export function getGlobeCenterInViewSpace(camera: {modelViewProjectionMatrix: mat4; inverseProjectionMatrix: mat4}): vec3 {
+    const position = vec4.transformMat4(createVec4f64(), [0, 0, 0, 1], camera.modelViewProjectionMatrix);
+    vec4.transformMat4(position, position, camera.inverseProjectionMatrix);
+    return [position[0] / position[3], position[1] / position[3], position[2] / position[3]];
 }
 
 /**
@@ -106,6 +120,26 @@ export function sphereSurfacePointToCoordinates(surface: vec3): LngLat {
     } else {
         return new LngLat(0.0, latDegrees);
     }
+}
+
+/**
+ * Returns the globe orientation quaternion for the given map center and bearing.
+ * The inverse of {@link lngLatBearingFromOrientation}.
+ */
+export function orientationFromLngLatBearing(lngLat: LngLat, bearing: number): quat {
+    return quat.fromEuler(createVec4f64(), -lngLat.lng, -lngLat.lat, bearing);
+}
+
+/**
+ * Given a globe orientation quaternion, returns the corresponding map center and bearing.
+ * The inverse of {@link orientationFromLngLatBearing}.
+ */
+export function lngLatBearingFromOrientation(q: quat): { lng: number; lat: number; bearing: number } {
+    const x = q[0], y = q[1], z = q[2], w = q[3];
+    const lng = -Math.atan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y)) * 180 / Math.PI;
+    const lat = -Math.asin(clamp(2 * (w * y - z * x), -1, 1)) * 180 / Math.PI;
+    const bearing = Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)) * 180 / Math.PI;
+    return {lng, lat, bearing};
 }
 
 /**
@@ -140,7 +174,7 @@ export function horizonPlaneToCenterAndRadius(horizonPlane: ReadonlyVec4): { cen
  * @param point - Point inside or outside the sphere
  * @returns A 3d vector of the point on the sphere closest to `point`
  */
-export function clampToSphere(center: vec3, radius: number, point: vec3) {
+export function clampToSphere(center: vec3, radius: number, point: vec3): vec3 {
     const relativeToCenter = createVec3f64();
     vec3.sub(relativeToCenter, point, center);
     const clamped = createVec3f64();
@@ -148,13 +182,16 @@ export function clampToSphere(center: vec3, radius: number, point: vec3) {
     return clamped;
 }
 
-function planetScaleAtLatitude(latitudeDegrees: number): number {
-    return Math.cos(latitudeDegrees * Math.PI / 180);
+/**
+ * Returns the cosine of the given center latitude, which the globe radius is divided by so that zoom levels match
+ * mercator at the map center. Mercator ends at {@link MAX_VALID_LATITUDE}, so past it the globe keeps its size there.
+ */
+export function planetScaleAtLatitude(latitudeDegrees: number): number {
+    return Math.cos(Math.min(Math.abs(latitudeDegrees), MAX_VALID_LATITUDE) * Math.PI / 180);
 }
 
 /**
  * Computes how much to modify zoom to keep the globe size constant when changing latitude.
- * @param transform - An instance of any transform. Does not have any relation on the computed values.
  * @param oldLat - Latitude before change, in degrees.
  * @param newLat - Latitude after change, in degrees.
  * @returns A value to add to zoom level used for old latitude to keep same planet radius at new latitude.
@@ -170,31 +207,31 @@ export function getDegreesPerPixel(worldSize: number, lat: number): number {
 }
 
 /**
- * Returns transform's new center rotation after applying panning.
+ * Returns the camera's new center after applying panning.
  * @param panDelta - Panning delta, in same units as what is supplied to {@link HandlerManager}.
- * @param tr - Current transform. This object is not modified by the function.
- * @returns New center location to set to the map's transform to apply the specified panning.
+ * @param projectedCamera - The camera to pan. This object is not modified by the function.
+ * @returns New center location to set to the map's camera to apply the specified panning.
  */
-export function computeGlobePanCenter(panDelta: Point, tr: {
+export function computeGlobePanCenter(panDelta: Point, projectedCamera: {
     readonly bearingInRadians: number;
     readonly worldSize: number;
     readonly center: LngLat;
     readonly zoom: number;
 }): LngLat {
     // Apply map bearing to the panning vector
-    const rotatedPanDelta = panDelta.rotate(tr.bearingInRadians);
-    // Compute what the current zoom would be if the transform center would be moved to latitude 0.
-    const normalizedGlobeZoom = tr.zoom + getZoomAdjustment(tr.center.lat, 0);
+    const rotatedPanDelta = panDelta.rotate(projectedCamera.bearingInRadians);
+    // Compute what the current zoom would be if the camera center would be moved to latitude 0.
+    const normalizedGlobeZoom = projectedCamera.zoom + getZoomAdjustment(projectedCamera.center.lat, 0);
     // Note: we divide longitude speed by planet width at the given latitude. But we diminish this effect when the globe is zoomed out a lot.
     const lngSpeed = lerp(
-        1.0 / planetScaleAtLatitude(tr.center.lat), // speed adjusted by latitude
-        1.0 / planetScaleAtLatitude(Math.min(Math.abs(tr.center.lat), 60)), // also adjusted, but latitude is clamped to 60° to avoid too large speeds near poles
+        1.0 / planetScaleAtLatitude(projectedCamera.center.lat), // speed adjusted by latitude
+        1.0 / planetScaleAtLatitude(Math.min(Math.abs(projectedCamera.center.lat), 60)), // also adjusted, but latitude is clamped to 60° to avoid too large speeds near poles
         remapSaturate(normalizedGlobeZoom, 7, 3, 0, 1.0) // Values chosen so that globe interactions feel good. Not scientific by any means.
     );
-    const panningDegreesPerPixel = getDegreesPerPixel(tr.worldSize, tr.center.lat);
+    const panningDegreesPerPixel = getDegreesPerPixel(projectedCamera.worldSize, projectedCamera.center.lat);
     return new LngLat(
-        tr.center.lng - rotatedPanDelta.x * panningDegreesPerPixel * lngSpeed,
-        clamp(tr.center.lat + rotatedPanDelta.y * panningDegreesPerPixel, -MAX_VALID_LATITUDE, MAX_VALID_LATITUDE)
+        projectedCamera.center.lng - rotatedPanDelta.x * panningDegreesPerPixel * lngSpeed,
+        clamp(projectedCamera.center.lat + rotatedPanDelta.y * panningDegreesPerPixel, -90, 90)
     );
 }
 
@@ -210,6 +247,7 @@ function integrateSecX(x: number): number {
 
 /**
  * Interpolates globe center between two locations while preserving apparent rotation speed during interpolation.
+ * The speed grows without bound towards the poles, so past {@link MAX_VALID_LATITUDE} it stays at its value there.
  * @param start - The starting location of the interpolation.
  * @param deltaLng - Longitude delta to the end of the interpolation.
  * @param deltaLat - Latitude delta to the end of the interpolation.
@@ -222,14 +260,15 @@ export function interpolateLngLatForGlobe(start: LngLat, deltaLng: number, delta
     // Thus we know the derivative of our interpolation function: 1/cos(x)
     // To get our interpolation function, we need to integrate that.
 
-    const interpolatedLat = start.lat + deltaLat * t;
+    const interpolatedLat = clamp(start.lat + deltaLat * t, -90, 90);
+    const startLat = clamp(start.lat, -MAX_VALID_LATITUDE, MAX_VALID_LATITUDE);
+    const endLat = clamp(start.lat + deltaLat, -MAX_VALID_LATITUDE, MAX_VALID_LATITUDE);
 
-    if (Math.abs(deltaLat) > 1) {
-        const endLat = start.lat + deltaLat;
-        const onDifferentHemispheres = Math.sign(endLat) !== Math.sign(start.lat);
+    if (Math.abs(endLat - startLat) > 1) {
+        const onDifferentHemispheres = Math.sign(endLat) !== Math.sign(startLat);
         // Where do we sample the integrated speed curve?
-        const samplePointStart = (onDifferentHemispheres ? -Math.abs(start.lat) : Math.abs(start.lat)) * Math.PI / 180;
-        const samplePointEnd = Math.abs(start.lat + deltaLat) * Math.PI / 180;
+        const samplePointStart = (onDifferentHemispheres ? -Math.abs(startLat) : Math.abs(startLat)) * Math.PI / 180;
+        const samplePointEnd = Math.abs(endLat) * Math.PI / 180;
         // Read the integrated speed curve at those points, and at the interpolation value "t".
         const valueT = integrateSecX(samplePointStart + t * (samplePointEnd - samplePointStart));
         const valueStart = integrateSecX(samplePointStart);
@@ -250,4 +289,78 @@ export function interpolateLngLatForGlobe(start: LngLat, deltaLng: number, delta
             interpolatedLat
         );
     }
+}
+
+/**
+ * Describes the intersection of ray and sphere.
+ * When null, no intersection occurred.
+ * When both "t" values are the same, the ray just touched the sphere's surface.
+ * When both value are different, a full intersection occurred.
+ */
+export type RaySphereIntersection = {
+    /**
+     * The ray parameter for intersection that is "less" along the ray direction.
+     * Note that this value can be negative, meaning that this intersection occurred before the ray's origin.
+     * The intersection point can be computed as `origin + direction * tMin`.
+     */
+    tMin: number;
+    /**
+     * The ray parameter for intersection that is "more" along the ray direction.
+     * The intersection point can be computed as `origin + direction * tMax`.
+     */
+    tMax: number;
+} | null;
+
+/**
+ * Returns the two intersection points of the ray and a sphere centered at the origin,
+ * or null if no intersection occurs.
+ * The intersections are encoded as the parameter for parametric ray equation,
+ * with `tMin` being the first intersection and `tMax` being the second.
+ * The quadratic is solved as suggested in Ray Tracing Gems, chapter 7, since the
+ * schoolbook approach leads to floating point precision issues:
+ * https://www.realtimerendering.com/raytracinggems/rtg/index.html
+ * @param origin - The ray origin.
+ * @param direction - The normalized ray direction.
+ * @param radius - The sphere radius, defaults to the unit sphere of the planet.
+ */
+export function raySphereIntersection(origin: vec3, direction: vec3, radius: number = 1.0): RaySphereIntersection {
+    const originDotDirection = vec3.dot(origin, direction);
+    const radiusSquared = radius * radius;
+
+    const inner = createVec3f64();
+    const scaledDir = createVec3f64();
+    vec3.scale(scaledDir, direction, originDotDirection);
+    vec3.sub(inner, origin, scaledDir);
+    const discriminant = radiusSquared - vec3.dot(inner, inner);
+
+    if (discriminant < 0) {
+        return null;
+    }
+
+    const c = vec3.dot(origin, origin) - radiusSquared;
+    const q = -originDotDirection + (originDotDirection < 0 ? 1 : -1) * Math.sqrt(discriminant);
+    const t0 = c / q;
+    const t1 = q;
+    const tMax = Math.max(t0, t1);
+    if (tMax < 0) {
+        return null;
+    }
+    return {
+        tMin: Math.min(t0, t1),
+        tMax
+    };
+}
+
+/** Height of the atmosphere relative to the globe radius, 100 km for Earth. */
+const ATMOSPHERE_HEIGHT_TO_GLOBE_RADIUS = 100000 / 6371000;
+
+/**
+ * Returns how much of the atmosphere to draw for a camera at the given altitude above the globe.
+ * It is 0 inside the atmosphere and reaches 1 at ten times the atmosphere height. The sky shader
+ * fades out along the same curve.
+ */
+export function getAtmosphereAltitudeBlend(altitude: number, globeRadius: number): number {
+    const atmosphereHeight = globeRadius * ATMOSPHERE_HEIGHT_TO_GLOBE_RADIUS;
+    const x = clamp((altitude - atmosphereHeight) / (9 * atmosphereHeight), 0, 1);
+    return x * x * (3 - 2 * x);
 }

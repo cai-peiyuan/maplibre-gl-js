@@ -1,16 +1,17 @@
 import {describe, beforeEach, test, expect, vi} from 'vitest';
-import {DOM} from '../../util/dom';
-import simulate from '../../../test/unit/lib/simulate_interaction';
-import {beforeMapTest} from '../../util/test/util';
-import {Map, type MapOptions} from '../map';
-import type {MapGeoJSONFeature} from '../../util/vectortile_to_geojson';
+import {DOM} from '../../util/dom.ts';
+import simulate from '../../../test/unit/lib/simulate_interaction.ts';
+import {beforeMapTest} from '../../util/test/util.ts';
+import {Map} from '../map.ts';
+
+import type {MapGeoJSONFeature} from '../../util/vectortile_to_geojson.ts';
 
 function createMap(clickTolerance?, dragPan?) {
     return new Map({
         container: DOM.create('div', '', window.document.body),
         clickTolerance: clickTolerance || 0,
         dragPan: dragPan || true,
-    } as any as MapOptions);
+    });
 }
 
 beforeEach(() => {
@@ -176,9 +177,27 @@ describe('drag_pan', () => {
         map.remove();
     });
 
+    test('DragPanHandler does not prevent the default of a touchmove within the click tolerance', () => {
+        const map = createMap(3);
+        const target = map.getCanvas();
+
+        const touchmove = vi.fn();
+        window.addEventListener('touchmove', touchmove);
+
+        simulate.touchstart(target, {touches: [{target, clientX: 0, clientY: 0}]});
+        simulate.touchmove(target, {cancelable: true, touches: [{target, clientX: 1, clientY: 1}]});
+        simulate.touchmove(target, {cancelable: true, touches: [{target, clientX: 10, clientY: 10}]});
+        simulate.touchend(target);
+
+        expect(touchmove.mock.calls.map(([e]) => e.defaultPrevented)).toEqual([false, true]);
+
+        window.removeEventListener('touchmove', touchmove);
+        map.remove();
+    });
+
     test('DragPanHandler requests a new render frame after each mousemove event', () => {
         const map = createMap();
-        const requestFrame = vi.spyOn(map.handlers, '_requestFrame');
+        const requestFrame = vi.spyOn(map, '_requestRenderFrame');
 
         simulate.mousedown(map.getCanvas());
         simulate.mousemove(map.getCanvas(), {buttons, clientX: 10, clientY: 10});
@@ -219,7 +238,7 @@ describe('drag_pan', () => {
         expect(dragend).toHaveBeenCalledTimes(0);
 
         // simulate a scroll zoom
-        simulate.wheel(map.getCanvas(), {type: 'wheel', deltaY: -simulate.magicWheelZoomDelta});
+        simulate.wheel(map.getCanvas(), {deltaY: -simulate.magicWheelZoomDelta});
         map._renderTaskQueue.run();
         expect(dragstart).toHaveBeenCalledTimes(1);
         expect(drag).toHaveBeenCalledTimes(1);
@@ -240,72 +259,99 @@ describe('drag_pan', () => {
         map.remove();
     });
 
-    ['ctrl', 'shift'].forEach((modifier) => {
-        test(`DragPanHandler does not begin a drag if the ${modifier} key is down on mousedown`, () => {
-            const map = createMap();
-            expect(map.dragRotate.isEnabled()).toBeTruthy();
-
-            const dragstart = vi.fn();
-            const drag      = vi.fn();
-            const dragend   = vi.fn();
-
-            map.on('dragstart', dragstart);
-            map.on('drag',      drag);
-            map.on('dragend',   dragend);
-
-            simulate.mousedown(map.getCanvas(), {buttons, [`${modifier}Key`]: true});
-            map._renderTaskQueue.run();
-            expect(dragstart).toHaveBeenCalledTimes(0);
-            expect(drag).toHaveBeenCalledTimes(0);
-            expect(dragend).toHaveBeenCalledTimes(0);
-
-            simulate.mousemove(map.getCanvas(), {buttons, [`${modifier}Key`]: true, clientX: 10, clientY: 10});
-            map._renderTaskQueue.run();
-            expect(dragstart).toHaveBeenCalledTimes(0);
-            expect(drag).toHaveBeenCalledTimes(0);
-            expect(dragend).toHaveBeenCalledTimes(0);
-
-            simulate.mouseup(map.getCanvas(), {[`${modifier}Key`]: true});
-            map._renderTaskQueue.run();
-            expect(dragstart).toHaveBeenCalledTimes(0);
-            expect(drag).toHaveBeenCalledTimes(0);
-            expect(dragend).toHaveBeenCalledTimes(0);
-
-            map.remove();
+    test('DragPanHandler begins a drag with the ctrl key down when dragRotate is disabled', () => {
+        const map = new Map({
+            container: DOM.create('div', '', window.document.body),
+            clickTolerance: 0,
+            cooperativeGestures: true,
+            dragRotate: false,
         });
 
-        test(`DragPanHandler still ends a drag if the ${modifier} key is down on mouseup`, () => {
-            const map = createMap();
-            expect(map.dragRotate.isEnabled()).toBeTruthy();
+        const dragstart = vi.fn();
+        const dragend = vi.fn();
+        map.on('dragstart', dragstart);
+        map.on('dragend', dragend);
 
-            const dragstart = vi.fn();
-            const drag      = vi.fn();
-            const dragend   = vi.fn();
+        simulate.mousedown(map.getCanvas(), {buttons, ctrlKey: true});
+        map._renderTaskQueue.run();
+        expect(dragstart).toHaveBeenCalledTimes(0);
 
-            map.on('dragstart', dragstart);
-            map.on('drag',      drag);
-            map.on('dragend',   dragend);
+        simulate.mousemove(map.getCanvas(), {buttons, ctrlKey: true, clientX: 10, clientY: 10});
+        map._renderTaskQueue.run();
+        expect(dragstart).toHaveBeenCalledTimes(1);
 
-            simulate.mousedown(map.getCanvas());
-            map._renderTaskQueue.run();
-            expect(dragstart).toHaveBeenCalledTimes(0);
-            expect(drag).toHaveBeenCalledTimes(0);
-            expect(dragend).toHaveBeenCalledTimes(0);
+        simulate.mouseup(map.getCanvas(), {ctrlKey: true});
+        map._renderTaskQueue.run();
+        expect(dragend).toHaveBeenCalledTimes(1);
 
-            simulate.mouseup(map.getCanvas(), {[`${modifier}Key`]: true});
-            map._renderTaskQueue.run();
-            expect(dragstart).toHaveBeenCalledTimes(0);
-            expect(drag).toHaveBeenCalledTimes(0);
-            expect(dragend).toHaveBeenCalledTimes(0);
+        map.remove();
+    });
 
-            simulate.mousemove(map.getCanvas(), {buttons, clientX: 10, clientY: 10});
-            map._renderTaskQueue.run();
-            expect(dragstart).toHaveBeenCalledTimes(0);
-            expect(drag).toHaveBeenCalledTimes(0);
-            expect(dragend).toHaveBeenCalledTimes(0);
+    const modifiers = ['ctrl', 'shift'];
+    test.each(modifiers)('DragPanHandler does not begin a drag if the %s key is down on mousedown', (modifier) => {
+        const map = createMap();
+        expect(map.dragRotate.isEnabled()).toBeTruthy();
 
-            map.remove();
-        });
+        const dragstart = vi.fn();
+        const drag      = vi.fn();
+        const dragend   = vi.fn();
+
+        map.on('dragstart', dragstart);
+        map.on('drag',      drag);
+        map.on('dragend',   dragend);
+
+        simulate.mousedown(map.getCanvas(), {buttons, [`${modifier}Key`]: true});
+        map._renderTaskQueue.run();
+        expect(dragstart).toHaveBeenCalledTimes(0);
+        expect(drag).toHaveBeenCalledTimes(0);
+        expect(dragend).toHaveBeenCalledTimes(0);
+
+        simulate.mousemove(map.getCanvas(), {buttons, [`${modifier}Key`]: true, clientX: 10, clientY: 10});
+        map._renderTaskQueue.run();
+        expect(dragstart).toHaveBeenCalledTimes(0);
+        expect(drag).toHaveBeenCalledTimes(0);
+        expect(dragend).toHaveBeenCalledTimes(0);
+
+        simulate.mouseup(map.getCanvas(), {[`${modifier}Key`]: true});
+        map._renderTaskQueue.run();
+        expect(dragstart).toHaveBeenCalledTimes(0);
+        expect(drag).toHaveBeenCalledTimes(0);
+        expect(dragend).toHaveBeenCalledTimes(0);
+
+        map.remove();
+    });
+
+    test.each(modifiers)('DragPanHandler still ends a drag if the %s key is down on mouseup', (modifier) => {
+        const map = createMap();
+        expect(map.dragRotate.isEnabled()).toBeTruthy();
+
+        const dragstart = vi.fn();
+        const drag      = vi.fn();
+        const dragend   = vi.fn();
+
+        map.on('dragstart', dragstart);
+        map.on('drag',      drag);
+        map.on('dragend',   dragend);
+
+        simulate.mousedown(map.getCanvas());
+        map._renderTaskQueue.run();
+        expect(dragstart).toHaveBeenCalledTimes(0);
+        expect(drag).toHaveBeenCalledTimes(0);
+        expect(dragend).toHaveBeenCalledTimes(0);
+
+        simulate.mouseup(map.getCanvas(), {[`${modifier}Key`]: true});
+        map._renderTaskQueue.run();
+        expect(dragstart).toHaveBeenCalledTimes(0);
+        expect(drag).toHaveBeenCalledTimes(0);
+        expect(dragend).toHaveBeenCalledTimes(0);
+
+        simulate.mousemove(map.getCanvas(), {buttons, clientX: 10, clientY: 10});
+        map._renderTaskQueue.run();
+        expect(dragstart).toHaveBeenCalledTimes(0);
+        expect(drag).toHaveBeenCalledTimes(0);
+        expect(dragend).toHaveBeenCalledTimes(0);
+
+        map.remove();
     });
 
     test('DragPanHandler does not begin a drag on right button mousedown', () => {
@@ -395,7 +441,7 @@ describe('drag_pan', () => {
     test('DragPanHandler does not begin a drag if preventDefault is called on the mousedown event', () => {
         const map = createMap();
 
-        map.on('mousedown', e => e.preventDefault());
+        map.on('mousedown', e => { e.preventDefault(); });
 
         const dragstart = vi.fn();
         const drag      = vi.fn();
@@ -425,7 +471,7 @@ describe('drag_pan', () => {
         const map = createMap();
         const target = map.getCanvas();
 
-        map.on('touchstart', e => e.preventDefault());
+        map.on('touchstart', e => { e.preventDefault(); });
 
         const dragstart = vi.fn();
         const drag      = vi.fn();
@@ -482,6 +528,24 @@ describe('drag_pan', () => {
         expect(dragstart).toHaveBeenCalledTimes(0);
         expect(drag).toHaveBeenCalledTimes(0);
         expect(dragend).toHaveBeenCalledTimes(0);
+
+        map.remove();
+    });
+
+    test('DragPanHandler pans from the center when the drag is above the horizon', () => {
+        const map = createMap();
+        map.setMaxPitch(85);
+        map.setPitch(80);
+
+        simulate.mousedown(map.getCanvas(), {buttons, clientX: 100, clientY: 10});
+        map._renderTaskQueue.run();
+        simulate.mousemove(map.getCanvas(), {buttons, clientX: 120, clientY: 10});
+        map._renderTaskQueue.run();
+        simulate.mouseup(map.getCanvas(), {clientX: 120, clientY: 10});
+        map._renderTaskQueue.run();
+
+        expect(map.getCenter().lng).toBeCloseTo(-14.0625, 10);
+        expect(map.getCenter().lat).toBeCloseTo(0, 10);
 
         map.remove();
     });
